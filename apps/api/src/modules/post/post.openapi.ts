@@ -4,12 +4,10 @@ import {
   createPostSchema,
   postResponseSchema as responseSchema,
   updatePostSchema,
-} from '@complete-web-app-boilerplate/shared/modules/post';
-import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
-import {
   postBaseSchema,
   postSchema,
-} from '../../../../../packages/shared/dist/modules/post/post.schema.js';
+} from '@complete-web-app-boilerplate/shared/modules/post';
+import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
 
 const postResponseSchema = responseSchema.meta({ id: 'Post' });
 
