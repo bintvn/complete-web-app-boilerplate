@@ -1,30 +1,26 @@
-import express from 'express';
+import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import morgan from 'morgan';
 import createErrorHandler from './middlewares/error.middleware.js';
 import createMiddlewares from './middlewares/index.js';
-import createRouter from './router.js';
 import type { AppConfig } from './types/app.types.js';
 import cookieParser from 'cookie-parser';
-import createCoreContainer from './bootstrap.js';
-import createAppContainer from '../bootstrap.js';
-import type { DataSource } from 'typeorm';
-import createAuthMiddleware from './middlewares/auth.middleware.js';
+import { type CoreContainer } from './bootstrap.js';
+import { type AppContainer } from '../bootstrap.js';
 
-const createApp = (appConfig: AppConfig, dbMain: DataSource) => {
+const createApp = (
+  appConfig: AppConfig,
+  router: Router,
+  {
+    coreContainer,
+    appContainer,
+  }: { coreContainer: CoreContainer; appContainer: AppContainer }
+) => {
   const app = express();
-  const authMiddleware = createAuthMiddleware(appConfig);
-  const coreContainer = createCoreContainer(appConfig, dbMain, authMiddleware);
-  const appContainer = createAppContainer(
-    appConfig,
-    dbMain,
-    coreContainer.openapiModule,
-    authMiddleware
-  );
+
   const container = { ...coreContainer, ...appContainer };
-  const router = createRouter(coreContainer, appContainer);
   const middleware = createMiddlewares();
   const errorHandler = createErrorHandler();
 

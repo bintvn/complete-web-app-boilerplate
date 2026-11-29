@@ -40,7 +40,7 @@ const createAuthModule = (
   registerAuthOpenApi(openapiModule.service);
 
   return {
-    name: 'access-control',
+    name: 'auth',
     entities: [],
     router,
     controller,

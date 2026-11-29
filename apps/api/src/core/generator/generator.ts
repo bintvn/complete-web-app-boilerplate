@@ -172,7 +172,7 @@ import { ${camelName}RoutePath, register${pascalName}OpenApi } from './${name}.o
   create${pascalName}Schema,
   ${camelName}BaseSchema,
   update${pascalName}Schema,
-} from '@complete-web-app-boilerplate/shared/modules/${name}';
+} from '@relo/shared/modules/${name}';
 import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
 import { registerCrudOpenApi } from '../../core/modules/openapi/register-crud.openapi.js';
 
@@ -225,7 +225,7 @@ import {
   create${pascalName}Schema,
   ${camelName}BaseSchema,
   update${pascalName}Schema,
-} from '@complete-web-app-boilerplate/shared/modules/${name}';
+} from '@relo/shared/modules/${name}';
 import type ${service} from './${name}.service.js';
 
 export default class ${controller} {
@@ -282,11 +282,11 @@ const create${pascalName}Router = (
 ) => {
   const router = Router();
 
-  router.get('/', authMiddleware, controller.getAll);
-  router.get('/:id', authMiddleware, controller.get);
-  router.post('/', authMiddleware, controller.create);
-  router.patch('/:id', authMiddleware, controller.update);
-  router.delete('/:id', authMiddleware, controller.delete);
+  router.get('/', authMiddleware(), controller.getAll);
+  router.get('/:id', authMiddleware(), controller.get);
+  router.post('/', authMiddleware(), controller.create);
+  router.patch('/:id', authMiddleware(), controller.update);
+  router.delete('/:id', authMiddleware(), controller.delete);
 
   return router;
 };
@@ -327,9 +327,7 @@ export default create${pascalName}Router;
         );
         if (
           existingController &&
-          !existingController.includes(
-            `@complete-web-app-boilerplate/shared/modules/${name}`
-          )
+          !existingController.includes(`@relo/shared/modules/${name}`)
         ) {
           throw new Error(
             `Move the request and response schemas for "${name}" to packages/shared/src/modules/${name}/schema.ts and update the controller imports before generating OpenAPI.`

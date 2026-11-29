@@ -2,6 +2,7 @@ import { DataSource, In } from 'typeorm';
 import { AccessControlEntity } from '../modules/access-control/entities/access-control.entity.js';
 import { ModuleEntity } from '../modules/modules/entities/module.entity.js';
 import { RoleEntity } from '../modules/role/entities/role.entity.js';
+import { ADMIN_ROLE_SLUG } from '../constants.js';
 
 export default async function accessControlSeed(dbMain: DataSource) {
   await dbMain.manager.transaction(async (manager) => {
@@ -58,6 +59,10 @@ export default async function accessControlSeed(dbMain: DataSource) {
             accessControlRepository.create({
               role,
               module: mod,
+              canRead: role.slug === ADMIN_ROLE_SLUG,
+              canCreate: role.slug === ADMIN_ROLE_SLUG,
+              canUpdate: role.slug === ADMIN_ROLE_SLUG,
+              canDelete: role.slug === ADMIN_ROLE_SLUG,
             })
           );
         }
