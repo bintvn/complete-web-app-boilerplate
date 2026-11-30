@@ -4,7 +4,10 @@ import {
 } from '@complete-web-app-boilerplate/shared/core/modules/role';
 import type OpenapiService from '../openapi/openapi.service.js';
 import { registerCrudOpenApi } from '../openapi/register-crud.openapi.js';
-import { roleBaseSchema, roleSchema } from '@relo/shared/core/modules/role';
+import {
+  roleBaseSchema,
+  roleSchema,
+} from '@complete-web-app-boilerplate/shared/core/modules/role';
 
 export const roleRoutePath = 'roles';
 

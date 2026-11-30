@@ -172,7 +172,7 @@ import { ${camelName}RoutePath, register${pascalName}OpenApi } from './${name}.o
   create${pascalName}Schema,
   ${camelName}BaseSchema,
   update${pascalName}Schema,
-} from '@relo/shared/modules/${name}';
+} from '@complete-web-app-boilerplate/shared/modules/${name}';
 import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
 import { registerCrudOpenApi } from '../../core/modules/openapi/register-crud.openapi.js';
 
@@ -225,7 +225,7 @@ import {
   create${pascalName}Schema,
   ${camelName}BaseSchema,
   update${pascalName}Schema,
-} from '@relo/shared/modules/${name}';
+} from '@complete-web-app-boilerplate/shared/modules/${name}';
 import type ${service} from './${name}.service.js';
 
 export default class ${controller} {
@@ -327,7 +327,9 @@ export default create${pascalName}Router;
         );
         if (
           existingController &&
-          !existingController.includes(`@relo/shared/modules/${name}`)
+          !existingController.includes(
+            `@complete-web-app-boilerplate/shared/modules/${name}`
+          )
         ) {
           throw new Error(
             `Move the request and response schemas for "${name}" to packages/shared/src/modules/${name}/schema.ts and update the controller imports before generating OpenAPI.`
