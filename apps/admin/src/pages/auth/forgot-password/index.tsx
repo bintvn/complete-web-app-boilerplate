@@ -1,21 +1,21 @@
-import { Link, useNavigate } from "react-router";
-import { apiRequest } from "@/lib/api";
-import { type FormEvent, useState } from "react";
-import { useDialog } from "@/hooks/use-dialog";
+import { Link, useNavigate } from 'react-router';
+import { apiRequest } from '@/lib/api';
+import { type FormEvent, useState } from 'react';
+import { useDialog } from '@/hooks/use-dialog';
 import {
   Card,
   CardContent,
-} from "@complete-web-app-boilerplate/ui/components/card";
-import { Logo } from "@/components/logo";
-import { Label } from "@complete-web-app-boilerplate/ui/components/label";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { AuthVideo } from "@/components/auth-video";
+} from '@complete-web-app-boilerplate/ui/components/card';
+import { Logo } from '@/components/logo';
+import { Label } from '@complete-web-app-boilerplate/ui/components/label';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { AuthVideo } from '@/components/auth-video';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const { closeDialog, openDialog } = useDialog();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,23 +28,23 @@ export default function ForgotPasswordPage() {
       await apiRequest.auth.forgotPassword(email);
 
       openDialog({
-        title: "Reset Password",
-        message: "Jika email terdaftar, link reset password sudah dikirim.",
-        cancelText: "Kembali ke login",
+        title: 'Reset Password',
+        message: 'Jika email terdaftar, link reset password sudah dikirim.',
+        cancelText: 'Kembali ke login',
         onCancel: () => {
           closeDialog();
-          navigate("/auth/sign-in", { replace: true });
+          navigate('/auth/sign-in', { replace: true });
         },
       });
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Gagal mengirim link reset password",
+          : 'Gagal mengirim link reset password'
       );
     } finally {
       setLoading(false);
-      setEmail("");
+      setEmail('');
     }
   }
 
@@ -92,10 +92,10 @@ export default function ForgotPasswordPage() {
                 className="w-full cursor-pointer"
                 disabled={loading}
               >
-                {loading ? "Mengirim..." : "Kirim Link Reset"}
+                {loading ? 'Mengirim...' : 'Kirim Link Reset'}
               </Button>
               <div className="text-center text-sm">
-                Sudah ingat password?{" "}
+                Sudah ingat password?{' '}
                 <Link
                   to="/auth/sign-in"
                   className="underline underline-offset-4"

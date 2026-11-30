@@ -18,6 +18,7 @@ export type SendVerificationMailParams = {
   email: string;
   code: string;
   expiresInMinutes: number;
+  purpose?: 'verification' | 'password-reset';
 };
 
 export type SendWelcomeMailParams = {
@@ -95,22 +96,28 @@ export default class MailService extends BaseService<MailEntity> {
     return sent;
   }
 
+  /** Sends the verification email and masks its OTP in the stored copy. */
   public async sendVerificationMail({
     email,
     code,
     expiresInMinutes,
+    purpose = 'verification',
   }: SendVerificationMailParams): Promise<boolean> {
     const { fromEmail } = this.config.smtp;
 
     if (!this.isSMTPConfigured()) return false;
 
-    const subject = 'Mail verification code';
+    const subject =
+      purpose === 'password-reset'
+        ? 'Password reset code'
+        : 'Mail verification code';
     let sent = false;
 
     const text = `Your verification code is ${code}. It expires in ${String(expiresInMinutes)} minutes.`;
     const html = await renderEmail(VerificationCodeEmail, {
       validationCode: code,
       expiryMinutes: expiresInMinutes,
+      purpose,
     });
 
     try {
@@ -130,12 +137,18 @@ export default class MailService extends BaseService<MailEntity> {
 
     try {
       const now = new Date();
+      const maskedCode = '******';
+      const maskedHtml = await renderEmail(VerificationCodeEmail, {
+        validationCode: maskedCode,
+        expiryMinutes: expiresInMinutes,
+        purpose,
+      });
       await this.create({
         from: fromEmail,
         to: email,
         subject,
-        text,
-        html,
+        text: `Your verification code is ${maskedCode}. It expires in ${String(expiresInMinutes)} minutes.`,
+        html: maskedHtml,
         status: sent ? MailStatus.SENT : MailStatus.FAILED,
         sentAt: sent ? now : null,
         failedAt: sent ? null : now,

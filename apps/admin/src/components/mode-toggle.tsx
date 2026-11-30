@@ -1,6 +1,6 @@
-import { Moon, Sun } from "lucide-react";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import type { Theme } from "@/contexts/theme.context";
+import { Moon, Sun } from 'lucide-react';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import type { Theme } from '@/contexts/theme.context';
 
 type ModeToggleProps = {
   isDarkMode: boolean;

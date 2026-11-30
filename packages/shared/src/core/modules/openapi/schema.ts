@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const apiErrorSchema = z.object({
   success: z.literal(false),
@@ -11,13 +11,13 @@ export type ApiErrorResponse = z.infer<typeof apiErrorSchema>;
 
 export const requestValidationErrorSchema = z.object({
   success: z.literal(false),
-  code: z.literal("VALIDATION_ERROR"),
+  code: z.literal('VALIDATION_ERROR'),
   errors: z.array(
     z.looseObject({
       code: z.string(),
       message: z.string(),
       path: z.array(z.union([z.string(), z.number()])),
-    }),
+    })
   ),
 });
 

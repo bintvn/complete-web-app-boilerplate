@@ -1,5 +1,5 @@
-import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
-import z from "zod";
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import z from 'zod';
 
 extendZodWithOpenApi(z);
 
@@ -14,7 +14,7 @@ export const commonSchema = {
     .max(255)
     .refine((value) => value.trim().length > 0)
     .openapi({
-      description: "Must contain a non-whitespace character.",
+      description: 'Must contain a non-whitespace character.',
     }),
   slug: z
     .string()
@@ -26,19 +26,19 @@ export const commonSchema = {
     .refine(
       (value) => utf8Encoder.encode(value).byteLength <= maxDescriptionBytes,
       {
-        error: "Description must be at most 65,535 bytes in UTF-8",
-      },
+        error: 'Description must be at most 65,535 bytes in UTF-8',
+      }
     ),
   password: z
     .string()
-    .min(8, { error: "Password must be at least 8 characters" })
+    .min(8, { error: 'Password must be at least 8 characters' })
     .max(255)
     .refine((value) => value.trim().length > 0, {
-      error: "Password must contain a non-whitespace character",
+      error: 'Password must contain a non-whitespace character',
     })
     .openapi({
-      description: "User password (min 8 characters)",
-      example: "SuperSecret123!",
-      format: "password",
+      description: 'User password (min 8 characters)',
+      example: 'SuperSecret123!',
+      format: 'password',
     }),
 };

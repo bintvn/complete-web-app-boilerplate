@@ -8,11 +8,11 @@ const createUserRouter = (
 ) => {
   const userRoutes = Router();
 
-  userRoutes.get('/', authMiddleware, userController.getAll);
-  userRoutes.get('/:id', authMiddleware, userController.get);
-  userRoutes.post('/', authMiddleware, userController.create);
-  userRoutes.patch('/:id', authMiddleware, userController.update);
-  userRoutes.delete('/:id', authMiddleware, userController.delete);
+  userRoutes.get('/', authMiddleware('admin'), userController.getAll);
+  userRoutes.get('/:id', authMiddleware(), userController.get);
+  userRoutes.post('/', authMiddleware(), userController.create);
+  userRoutes.patch('/:id', authMiddleware(), userController.update);
+  userRoutes.delete('/:id', authMiddleware(), userController.delete);
 
   return userRoutes;
 };

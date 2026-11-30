@@ -8,11 +8,11 @@ const createRoleRouter = (
 ) => {
   const roleRoutes = Router();
 
-  roleRoutes.get('/', authMiddleware, roleController.getAll);
-  roleRoutes.get('/:id', authMiddleware, roleController.get);
-  roleRoutes.post('/', authMiddleware, roleController.create);
-  roleRoutes.patch('/:id', authMiddleware, roleController.update);
-  roleRoutes.delete('/:id', authMiddleware, roleController.delete);
+  roleRoutes.get('/', authMiddleware(), roleController.getAll);
+  roleRoutes.get('/:id', authMiddleware(), roleController.get);
+  roleRoutes.post('/', authMiddleware(), roleController.create);
+  roleRoutes.patch('/:id', authMiddleware(), roleController.update);
+  roleRoutes.delete('/:id', authMiddleware(), roleController.delete);
 
   return roleRoutes;
 };

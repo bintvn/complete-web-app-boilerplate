@@ -7,8 +7,8 @@ export function normalizeApiError(error: unknown): {
 export function isRateLimitApiError(error: unknown): boolean {
   return (
     !!error &&
-    typeof error === "object" &&
-    "code" in error &&
-    error.code === "RATE_LIMITED"
+    typeof error === 'object' &&
+    'code' in error &&
+    error.code === 'RATE_LIMITED'
   );
 }

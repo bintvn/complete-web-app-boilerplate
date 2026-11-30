@@ -1,4 +1,9 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import {
+  createHmac,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
 import type { EntityManager, Repository } from 'typeorm';
 import { BaseService } from '../../base.service.js';
 import type { UserEntity } from '../user/entities/user.entity.js';
@@ -110,6 +115,44 @@ export default class VerificationService extends BaseService<VerificationEntity>
 
     await repository.save(challenge);
     return matches;
+  }
+
+  /** Issues a random single-use proof for a verified challenge. */
+  public async issueProof(
+    target: VerificationTarget,
+    manager: EntityManager
+  ): Promise<string> {
+    const repository = manager.getRepository(this.repository.target);
+    const previous = await this.findChallenge(target, manager);
+    const proof = randomBytes(32).toString('hex');
+    const challenge =
+      previous ??
+      repository.create({
+        user: { id: target.userId },
+        purpose: target.purpose,
+      });
+    challenge.destination = target.destination;
+    challenge.codeDigest = this.digest(target, proof);
+    challenge.expiresAt = new Date(
+      Date.now() + this.options.codeTtlMinutes * 60_000
+    );
+    challenge.consumedAt = null;
+    challenge.failedAttempts = 0;
+    challenge.issuedAtHistory = [];
+    await repository.save(challenge);
+    return proof;
+  }
+
+  /** Invalidates an existing proof when a new reset is requested. */
+  public async invalidate(
+    target: VerificationTarget,
+    manager: EntityManager
+  ): Promise<void> {
+    const challenge = await this.findChallenge(target, manager);
+    if (challenge && !challenge.consumedAt) {
+      challenge.consumedAt = new Date();
+      await manager.getRepository(this.repository.target).save(challenge);
+    }
   }
 
   private findChallenge(target: VerificationTarget, manager: EntityManager) {

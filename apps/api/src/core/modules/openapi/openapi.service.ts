@@ -68,6 +68,7 @@ export default class OpenapiService extends CoreBaseService {
     ).generateDocument(this.options);
   }
 
+  /** Returns the shared response descriptions for API errors. */
   get errors() {
     return {
       badRequest: {
@@ -81,6 +82,10 @@ export default class OpenapiService extends CoreBaseService {
         ),
         headers: this.authenticateHeader,
       },
+      forbidden: this.jsonResponse(
+        'The account lacks permission for this operation.',
+        documentedApiErrorSchema
+      ),
       notFound: this.jsonResponse(
         'Resource not found.',
         documentedApiErrorSchema

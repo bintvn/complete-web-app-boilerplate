@@ -1,37 +1,37 @@
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { type FormEvent, useState } from "react";
-import Message from "./components/message";
-import { useAuth } from "@/hooks/use-auth";
-import { AuthApiError } from "@/lib/auth-error";
-import { AuthVideo } from "@/components/auth-video";
-import { Logo } from "@/components/logo";
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { type FormEvent, useState } from 'react';
+import Message from './components/message';
+import { useAuth } from '@/hooks/use-auth';
+import { AuthApiError } from '@/lib/auth-error';
+import { AuthVideo } from '@/components/auth-video';
+import { Logo } from '@/components/logo';
 import {
   Card,
   CardContent,
-} from "@complete-web-app-boilerplate/ui/components/card";
-import { Label } from "@complete-web-app-boilerplate/ui/components/label";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
+} from '@complete-web-app-boilerplate/ui/components/card';
+import { Label } from '@complete-web-app-boilerplate/ui/components/label';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 
 export default function SignInPage() {
   const { signIn, resendVerification } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    location.state?.notice ?? null,
+    location.state?.notice ?? null
   );
   const [needsVerification, setNeedsVerification] = useState(false);
 
-  const reason = searchParams.get("reason");
+  const reason = searchParams.get('reason');
   const sessionNotice =
-    reason === "session_required"
-      ? "Sesi Anda tidak ditemukan. Silakan login kembali."
+    reason === 'session_required'
+      ? 'Sesi Anda tidak ditemukan. Silakan login kembali.'
       : null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,25 +42,25 @@ export default function SignInPage() {
     setNeedsVerification(false);
 
     try {
-      setNotice("Please wait...");
+      setNotice('Please wait...');
       await signIn({ email, password }).then(() => {
         setNotice(null);
-        setNotice("Successfully signed in!");
+        setNotice('Successfully signed in!');
       });
       const from = location.state?.from;
       const safeFrom =
-        typeof from === "string" &&
-        from.startsWith("/") &&
-        !from.startsWith("/auth")
+        typeof from === 'string' &&
+        from.startsWith('/') &&
+        !from.startsWith('/auth')
           ? from
-          : "/";
+          : '/';
       navigate(safeFrom, { replace: true });
     } catch (error) {
       setNotice(null);
 
       if (
         error instanceof AuthApiError &&
-        error.code === "EMAIL_NOT_VERIFIED"
+        error.code === 'EMAIL_NOT_VERIFIED'
       ) {
         setNeedsVerification(true);
       }
@@ -70,14 +70,14 @@ export default function SignInPage() {
         return;
       }
 
-      if (typeof error === "string") {
+      if (typeof error === 'string') {
         setError(error);
 
         return;
       }
 
       console.error(error);
-      setError("Unknown error");
+      setError('Unknown error');
     } finally {
       setSubmitting(false);
     }
@@ -92,7 +92,7 @@ export default function SignInPage() {
       navigate(`/auth/email-verification?email=${encodeURIComponent(email)}`, {
         state: {
           notice:
-            "Jika email terdaftar dan belum diverifikasi, kode telah dikirim.",
+            'Jika email terdaftar dan belum diverifikasi, kode telah dikirim.',
         },
       });
     } catch (error) {
@@ -102,14 +102,14 @@ export default function SignInPage() {
         return;
       }
 
-      if (typeof error === "string") {
+      if (typeof error === 'string') {
         setError(error);
 
         return;
       }
 
       console.error(error);
-      setError("Unknown error");
+      setError('Unknown error');
     } finally {
       setResending(false);
     }
@@ -176,7 +176,7 @@ export default function SignInPage() {
                 />
               </div>
               <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? "Signing in..." : "Sign In"}
+                {submitting ? 'Signing in...' : 'Sign In'}
               </Button>
               {needsVerification && (
                 <Button
@@ -186,7 +186,7 @@ export default function SignInPage() {
                   disabled={resending || !email}
                   onClick={handleResend}
                 >
-                  {resending ? "Mengirim..." : "Kirim ulang email verifikasi"}
+                  {resending ? 'Mengirim...' : 'Kirim ulang email verifikasi'}
                 </Button>
               )}
               {needsVerification && (
@@ -198,7 +198,7 @@ export default function SignInPage() {
                 </Link>
               )}
               <div className="text-center text-sm">
-                Don&apos;t have an account?{" "}
+                Don&apos;t have an account?{' '}
                 <Link
                   to="/auth/sign-up"
                   className="underline underline-offset-4"
@@ -212,7 +212,7 @@ export default function SignInPage() {
         </CardContent>
       </Card>
       <div className="text-muted-foreground text-center text-xs text-balance">
-        By signing in, you agree to the terms of service and privacy policy{" "}
+        By signing in, you agree to the terms of service and privacy policy{' '}
         <a
           href={import.meta.env.VITE_BASE_URL}
           className="text-stone-500 hover:text-gray-400"

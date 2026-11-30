@@ -67,6 +67,18 @@ export interface AppConfig {
      * @default api
      */
     audience: string;
+    signInRateLimit: {
+      /** Maximum sign-in requests per IP within the configured window. */
+      ipMaxRequests: number;
+      /** IP request counting window in milliseconds. */
+      ipWindowMs: number;
+      /** Maximum failed sign-in attempts per IP and normalized email. */
+      ipEmailMaxFailures: number;
+      /** Failed attempt counting window in milliseconds. */
+      ipEmailWindowMs: number;
+      /** Duration of the IP and email restriction in milliseconds. */
+      ipEmailBlockMs: number;
+    };
     verification: {
       /**
        * HMAC secret for verification codes.

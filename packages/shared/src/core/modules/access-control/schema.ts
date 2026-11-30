@@ -1,7 +1,7 @@
-import { z } from "zod";
-import { moduleBaseSchema, ModuleBaseSchema } from "../module/schema.js";
-import { baseSchema } from "../../base.schema.js";
-import { roleBaseSchema, RoleBaseSchema } from "../role/schema.js";
+import { z } from 'zod';
+import { moduleBaseSchema, ModuleBaseSchema } from '../module/schema.js';
+import { baseSchema } from '../../base.schema.js';
+import { roleBaseSchema, RoleBaseSchema } from '../role/schema.js';
 
 const roleId = z.uuid();
 const moduleId = z.uuid();
@@ -19,7 +19,7 @@ export const accessControlBaseSchema = baseSchema
     canUpdate,
     canDelete,
   })
-  .openapi("AccessControlBase");
+  .openapi('AccessControlBase');
 
 export type AccessControlBaseSchema = z.infer<typeof accessControlBaseSchema>;
 export type AccessControlSchema = AccessControlBaseSchema & {
@@ -36,7 +36,7 @@ export const accessControlSchema = accessControlBaseSchema
       return moduleBaseSchema;
     },
   })
-  .openapi("AccessControl");
+  .openapi('AccessControl');
 export const createAccessControlSchema = z.strictObject({
   roleId,
   moduleId,

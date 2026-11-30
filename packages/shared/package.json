@@ -1,6 +1,6 @@
 {
   "name": "@complete-web-app-boilerplate/shared",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -8,17 +8,29 @@ const createAccessControlRouter = (
 ) => {
   const accessControlRoutes = Router();
 
-  accessControlRoutes.get('/', authMiddleware, accessControlController.getAll);
-  accessControlRoutes.get('/:id', authMiddleware, accessControlController.get);
-  accessControlRoutes.post('/', authMiddleware, accessControlController.create);
+  accessControlRoutes.get(
+    '/',
+    authMiddleware(),
+    accessControlController.getAll
+  );
+  accessControlRoutes.get(
+    '/:id',
+    authMiddleware(),
+    accessControlController.get
+  );
+  accessControlRoutes.post(
+    '/',
+    authMiddleware(),
+    accessControlController.create
+  );
   accessControlRoutes.patch(
     '/:id',
-    authMiddleware,
+    authMiddleware(),
     accessControlController.update
   );
   accessControlRoutes.delete(
     '/:id',
-    authMiddleware,
+    authMiddleware(),
     accessControlController.delete
   );
 

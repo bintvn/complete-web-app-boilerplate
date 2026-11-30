@@ -1,13 +1,13 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { Spinner } from "@complete-web-app-boilerplate/ui/components/spinner";
-import { BedDoubleIcon } from "lucide-react";
+import { type ReactNode, useEffect, useState } from 'react';
+import { Spinner } from '@complete-web-app-boilerplate/ui/components/spinner';
+import { BedDoubleIcon } from 'lucide-react';
 
 export function AuthVideo({ videoUrl }: { videoUrl: string }): ReactNode {
   const [isVideoLoading, setIsVideoLoading] = useState(true);
   const [shouldRenderVideo, setShouldRenderVideo] = useState(false);
 
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 768px)");
+    const media = window.matchMedia('(min-width: 768px)');
     const update = () => {
       const shouldShow = media.matches;
       setShouldRenderVideo(shouldShow);
@@ -15,8 +15,8 @@ export function AuthVideo({ videoUrl }: { videoUrl: string }): ReactNode {
       else setIsVideoLoading(true);
     };
     update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
   }, []);
 
   return (

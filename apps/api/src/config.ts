@@ -25,6 +25,13 @@ export default appConfig((config) => {
         : undefined,
       issuer: process.env.JWT_ISSUER,
       audience: process.env.JWT_AUDIENCE,
+      signInRateLimit: {
+        ipMaxRequests: 30,
+        ipWindowMs: 15 * 60_000,
+        ipEmailMaxFailures: 5,
+        ipEmailWindowMs: 15 * 60_000,
+        ipEmailBlockMs: 15 * 60_000,
+      },
       verification: {
         otpSecret: process.env.OTP_SECRET,
       },

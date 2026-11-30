@@ -1,4 +1,4 @@
-import type { UserDTO } from "@/types/dtos";
+import type { UserDTO } from '@/types/dtos';
 
 export type AccountCardBaseProps = {
   user: UserDTO;

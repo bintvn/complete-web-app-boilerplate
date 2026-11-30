@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import type { UserDTO } from "@/types/dtos";
-import type { ApiSuccess } from "@/types/api";
-import type { SearchDTO } from "@/types/common";
+import type { UserDTO } from '@/types/dtos';
+import type { ApiSuccess } from '@/types/api';
+import type { SearchDTO } from '@/types/common';
 const unavailable = async (): Promise<never> => {
-  throw new Error("Fitur ini belum tersedia.");
+  throw new Error('Fitur ini belum tersedia.');
 };
 export const apiRequest = {
   search: (_query: string): Promise<ApiSuccess<SearchDTO[]>> => unavailable(),

@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { baseSchema } from "../../base.schema.js";
-import { commonSchema } from "../../common.schema.js";
+import { z } from 'zod';
+import { baseSchema } from '../../base.schema.js';
+import { commonSchema } from '../../common.schema.js';
 
 const { name, slug, description } = commonSchema;
 
@@ -11,7 +11,7 @@ export const moduleBaseSchema = baseSchema
     description: description.nullable(),
     routePath: z.string().nullable(),
   })
-  .openapi("ModuleBase");
+  .openapi('ModuleBase');
 
 export type ModuleBaseSchema = z.infer<typeof moduleBaseSchema>;
 

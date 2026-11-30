@@ -1,4 +1,4 @@
-import { cn } from "../lib/utils";
+import { cn } from '../lib/utils';
 
 export default function PageContent({
   children,
@@ -8,6 +8,6 @@ export default function PageContent({
   className?: string;
 }) {
   return (
-    <div className={cn("@container/main mt-8", className)}>{children}</div>
+    <div className={cn('@container/main mt-8', className)}>{children}</div>
   );
 }

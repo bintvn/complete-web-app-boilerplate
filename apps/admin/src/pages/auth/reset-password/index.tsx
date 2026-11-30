@@ -1,30 +1,30 @@
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { useEffect, useState } from "react";
-import { isRateLimitApiError, normalizeApiError } from "../../../lib/error";
-import { apiRequest } from "@/lib/api";
-import type { DashboardApiRequestClient } from "@/lib/api/dashboard-api-request";
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useState } from 'react';
+import { isRateLimitApiError, normalizeApiError } from '../../../lib/error';
+import { apiRequest } from '@/lib/api';
+import type { DashboardApiRequestClient } from '@/lib/api/dashboard-api-request';
 import {
   Card,
   CardContent,
-} from "@complete-web-app-boilerplate/ui/components/card";
-import { Label } from "@complete-web-app-boilerplate/ui/components/label";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { Logo } from "@/components/logo";
+} from '@complete-web-app-boilerplate/ui/components/card';
+import { Label } from '@complete-web-app-boilerplate/ui/components/label';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { Logo } from '@/components/logo';
 type ResetPasswordPageStatus =
-  | "checking"
-  | "form"
-  | "success"
-  | "used"
-  | "expired"
-  | "invalid"
-  | "rate-limited";
+  | 'checking'
+  | 'form'
+  | 'success'
+  | 'used'
+  | 'expired'
+  | 'invalid'
+  | 'rate-limited';
 
 const resetPasswordTokenChecks = new Map<string, Promise<{ success: true }>>();
 
 function checkResetPasswordTokenOnce(
   apiRequest: DashboardApiRequestClient,
-  token: string,
+  token: string
 ) {
   const existingCheck = resetPasswordTokenChecks.get(token);
 
@@ -44,58 +44,58 @@ function checkResetPasswordTokenOnce(
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<ResetPasswordPageStatus>("checking");
+  const [status, setStatus] = useState<ResetPasswordPageStatus>('checking');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const token = params.get("token") ?? "";
+  const token = params.get('token') ?? '';
 
   useEffect(() => {
     let mounted = true;
 
     async function checkToken() {
       if (!token) {
-        navigate("/auth/sign-in", { replace: true });
+        navigate('/auth/sign-in', { replace: true });
         return;
       }
 
       try {
         setLoading(true);
         await checkResetPasswordTokenOnce(apiRequest, token).then(() =>
-          setLoading(false),
+          setLoading(false)
         );
-        if (mounted) setStatus("form");
+        if (mounted) setStatus('form');
       } catch (err) {
         if (!mounted) return;
 
         const normalizedError = normalizeApiError(err);
 
         if (isRateLimitApiError(err)) {
-          setStatus("rate-limited");
+          setStatus('rate-limited');
           setMessage(
             normalizedError.message ||
-              "Terlalu banyak percobaan. Coba lagi beberapa saat.",
+              'Terlalu banyak percobaan. Coba lagi beberapa saat.'
           );
           return;
         }
 
-        if (normalizedError.code === "RESET_PASSWORD_TOKEN_USED") {
-          setStatus("used");
-          setMessage("Link reset password ini sudah digunakan.");
+        if (normalizedError.code === 'RESET_PASSWORD_TOKEN_USED') {
+          setStatus('used');
+          setMessage('Link reset password ini sudah digunakan.');
           return;
         }
 
-        if (normalizedError.code === "TOKEN_EXPIRED") {
-          setStatus("expired");
-          setMessage("Link reset password sudah kadaluarsa.");
+        if (normalizedError.code === 'TOKEN_EXPIRED') {
+          setStatus('expired');
+          setMessage('Link reset password sudah kadaluarsa.');
           return;
         }
 
-        setStatus("invalid");
+        setStatus('invalid');
         setMessage(
-          normalizedError.message || "Link reset password tidak valid.",
+          normalizedError.message || 'Link reset password tidak valid.'
         );
       }
     }
@@ -110,7 +110,7 @@ export default function ResetPasswordPage() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (password !== confirmPassword) {
-      setError("Ulangi password harus sama.");
+      setError('Ulangi password harus sama.');
       return;
     }
     setLoading(true);
@@ -118,33 +118,33 @@ export default function ResetPasswordPage() {
     setMessage(null);
     try {
       await apiRequest.auth.resetPassword({ token, password });
-      setPassword("");
-      setConfirmPassword("");
-      setStatus("success");
-      setMessage("Password berhasil diperbarui. Silakan login.");
+      setPassword('');
+      setConfirmPassword('');
+      setStatus('success');
+      setMessage('Password berhasil diperbarui. Silakan login.');
     } catch (err) {
       const normalizedError = normalizeApiError(err);
 
       if (isRateLimitApiError(err)) {
         setError(
           normalizedError.message ||
-            "Terlalu banyak percobaan. Coba lagi beberapa saat.",
+            'Terlalu banyak percobaan. Coba lagi beberapa saat.'
         );
-      } else if (normalizedError.code === "RESET_PASSWORD_TOKEN_USED") {
-        setStatus("used");
-        setMessage("Link reset password ini sudah digunakan.");
-      } else if (normalizedError.code === "TOKEN_EXPIRED") {
-        setStatus("expired");
-        setMessage("Link reset password sudah kadaluarsa.");
+      } else if (normalizedError.code === 'RESET_PASSWORD_TOKEN_USED') {
+        setStatus('used');
+        setMessage('Link reset password ini sudah digunakan.');
+      } else if (normalizedError.code === 'TOKEN_EXPIRED') {
+        setStatus('expired');
+        setMessage('Link reset password sudah kadaluarsa.');
       } else {
-        setError(normalizedError.message || "Gagal reset password");
+        setError(normalizedError.message || 'Gagal reset password');
       }
     } finally {
       setLoading(false);
     }
   }
 
-  if (status === "checking") {
+  if (status === 'checking') {
     return (
       <div className="w-full max-w-sm">
         <Card className="overflow-hidden p-0">
@@ -157,15 +157,15 @@ export default function ResetPasswordPage() {
   }
 
   const title =
-    status === "used"
-      ? "Link sudah digunakan"
-      : status === "expired"
-        ? "Link sudah kadaluarsa"
-        : status === "invalid"
-          ? "Link tidak valid"
-          : status === "rate-limited"
-            ? "Terlalu banyak percobaan"
-            : "Reset Password";
+    status === 'used'
+      ? 'Link sudah digunakan'
+      : status === 'expired'
+        ? 'Link sudah kadaluarsa'
+        : status === 'invalid'
+          ? 'Link tidak valid'
+          : status === 'rate-limited'
+            ? 'Terlalu banyak percobaan'
+            : 'Reset Password';
 
   return (
     <div className="w-full max-w-sm">
@@ -186,9 +186,9 @@ export default function ResetPasswordPage() {
             {message && (
               <div
                 className={
-                  status === "success"
-                    ? "rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
-                    : "rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                  status === 'success'
+                    ? 'rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800'
+                    : 'rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800'
                 }
               >
                 {message}
@@ -199,7 +199,7 @@ export default function ResetPasswordPage() {
                 {error}
               </div>
             )}
-            {status === "form" && (
+            {status === 'form' && (
               <>
                 <div className="grid gap-3">
                   <Label htmlFor="password">Password Baru</Label>
@@ -222,11 +222,11 @@ export default function ResetPasswordPage() {
                   />
                 </div>
                 <Button type="submit" disabled={loading || !token}>
-                  {loading ? "Memproses..." : "Simpan Password"}
+                  {loading ? 'Memproses...' : 'Simpan Password'}
                 </Button>
               </>
             )}
-            {(status === "expired" || status === "invalid") && (
+            {(status === 'expired' || status === 'invalid') && (
               <Button>
                 <Link to="/forgot-password">Kirim ulang link reset</Link>
               </Button>

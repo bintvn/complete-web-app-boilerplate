@@ -22,6 +22,13 @@ const defaultConfig: AppConfig = {
     refreshExpiresInSeconds: 604800,
     issuer: 'api',
     audience: 'api',
+    signInRateLimit: {
+      ipMaxRequests: 30,
+      ipWindowMs: 900_000,
+      ipEmailMaxFailures: 5,
+      ipEmailWindowMs: 900_000,
+      ipEmailBlockMs: 900_000,
+    },
     verification: {
       otpSecret: undefined,
       codeTtlMinutes: 10,

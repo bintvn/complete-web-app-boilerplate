@@ -1,5 +1,5 @@
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { useState } from "react";
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { useState } from 'react';
 
 export default function MyButton() {
   const [count, setCount] = useState(0);

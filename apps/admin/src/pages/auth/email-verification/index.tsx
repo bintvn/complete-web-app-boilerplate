@@ -1,30 +1,30 @@
-import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { InputOTPWithSeparator } from "@/components/InputOTPWithSeparator";
-import { Label } from "@complete-web-app-boilerplate/ui/components/label";
+import { useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useAuth } from '@/hooks/use-auth';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { InputOTPWithSeparator } from '@/components/InputOTPWithSeparator';
+import { Label } from '@complete-web-app-boilerplate/ui/components/label';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@complete-web-app-boilerplate/ui/components/card";
+} from '@complete-web-app-boilerplate/ui/components/card';
 
 export default function EmailVerificationPage() {
   const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const { verifyEmail, resendVerification } = useAuth();
-  const [email] = useState(params.get("email") ?? "");
-  const [code, setCode] = useState("");
+  const [email] = useState(params.get('email') ?? '');
+  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
-    location.state?.error ?? null,
+    location.state?.error ?? null
   );
   const [notice, setNotice] = useState<string | null>(
-    location.state?.notice ?? null,
+    location.state?.notice ?? null
   );
 
   async function submit(event: FormEvent) {
@@ -36,12 +36,12 @@ export default function EmailVerificationPage() {
     try {
       await verifyEmail(email.trim(), code);
 
-      navigate("/auth/sign-in", {
+      navigate('/auth/sign-in', {
         replace: true,
-        state: { notice: "Email verified successfully. You can now sign in." },
+        state: { notice: 'Email verified successfully. You can now sign in.' },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Verifikasi gagal.");
+      setError(err instanceof Error ? err.message : 'Verifikasi gagal.');
     } finally {
       setBusy(false);
     }
@@ -56,10 +56,10 @@ export default function EmailVerificationPage() {
       await resendVerification(email.trim());
 
       setNotice(
-        "If email is registered and not verified, code has been resent.",
+        'If email is registered and not verified, code has been resent.'
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengirim kode.");
+      setError(err instanceof Error ? err.message : 'Gagal mengirim kode.');
     } finally {
       setBusy(false);
     }

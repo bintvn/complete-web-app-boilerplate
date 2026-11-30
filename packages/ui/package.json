@@ -11,7 +11,8 @@
     "./globals.css": "./src/styles/globals.css",
     "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",
-    "./components/*": "./src/components/*.tsx"
+    "./components/*": "./src/components/*.tsx",
+    "./lucide-react": "./src/lucide-react.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

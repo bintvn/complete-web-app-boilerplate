@@ -1,4 +1,4 @@
-import type { SessionDTO } from "./session.dto.ts";
+import type { SessionDTO } from './session.dto.ts';
 
 export type TokenDTO = {
   id: string;

@@ -1,42 +1,42 @@
-"use client";
+'use client';
 
-import { apiRequest } from "@/lib/api";
+import { apiRequest } from '@/lib/api';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
-import { type AccountCardBaseProps } from "./types";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { type AccountCardBaseProps } from './types';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@complete-web-app-boilerplate/ui/components/card";
+} from '@complete-web-app-boilerplate/ui/components/card';
 import {
   Field,
   FieldError,
   FieldLabel,
-} from "@complete-web-app-boilerplate/ui/components/field";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { Badge } from "@complete-web-app-boilerplate/ui/components/badge";
+} from '@complete-web-app-boilerplate/ui/components/field';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { Badge } from '@complete-web-app-boilerplate/ui/components/badge';
 
 const emailSchema = z.object({
-  email: z.string().email("Format email tidak valid"),
+  email: z.string().email('Format email tidak valid'),
 });
 
 type EmailFormValues = z.infer<typeof emailSchema>;
 
 function sanitizeVerificationCode(rawValue: string) {
-  return rawValue.replace(/\D/g, "").slice(0, 6);
+  return rawValue.replace(/\D/g, '').slice(0, 6);
 }
 
 export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isVerifyingEmailId, setIsVerifyingEmailId] = useState<string | null>(
-    null,
+    null
   );
   const [verificationCodeByEmailId, setVerificationCodeByEmailId] = useState<
     Record<string, string>
@@ -44,18 +44,18 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
   const [feedback, setFeedback] = useState<string | null>(null);
   const form = useForm<EmailFormValues>({
     resolver: zodResolver(emailSchema),
-    mode: "onSubmit",
-    reValidateMode: "onSubmit",
-    defaultValues: { email: "" },
+    mode: 'onSubmit',
+    reValidateMode: 'onSubmit',
+    defaultValues: { email: '' },
   });
   const hasUnverifiedEmail = user.isEmailVerified;
   const isVerifying = isVerifyingEmailId === user.id;
-  const verificationCodeValue = verificationCodeByEmailId[user.id] ?? "";
+  const verificationCodeValue = verificationCodeByEmailId[user.id] ?? '';
 
   async function onSubmit(data: EmailFormValues) {
     if (hasUnverifiedEmail) {
       setFeedback(
-        "Verifikasi atau hapus email yang belum terverifikasi sebelum menambahkan email baru.",
+        'Verifikasi atau hapus email yang belum terverifikasi sebelum menambahkan email baru.'
       );
       return;
     }
@@ -68,10 +68,10 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
       });
       onUserChange(result.data);
       form.reset();
-      setFeedback("Email berhasil ditambahkan.");
+      setFeedback('Email berhasil ditambahkan.');
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Gagal menambahkan email";
+        error instanceof Error ? error.message : 'Gagal menambahkan email';
       setFeedback(message);
     } finally {
       setIsSubmitting(false);
@@ -79,10 +79,10 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
   }
 
   async function handleVerifyEmail(userEmailId: string) {
-    const rawCode = verificationCodeByEmailId[userEmailId]?.trim() ?? "";
+    const rawCode = verificationCodeByEmailId[userEmailId]?.trim() ?? '';
 
     if (!/^\d{6}$/.test(rawCode)) {
-      setFeedback("Kode verifikasi harus 6 digit angka.");
+      setFeedback('Kode verifikasi harus 6 digit angka.');
       return;
     }
 
@@ -100,12 +100,12 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
 
       setVerificationCodeByEmailId((previous) => ({
         ...previous,
-        [userEmailId]: "",
+        [userEmailId]: '',
       }));
-      setFeedback("Email berhasil terverifikasi.");
+      setFeedback('Email berhasil terverifikasi.');
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Gagal verifikasi email";
+        error instanceof Error ? error.message : 'Gagal verifikasi email';
       setFeedback(message);
     } finally {
       setIsVerifyingEmailId(null);
@@ -183,7 +183,7 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
                     disabled={isVerifying}
                     onChange={(event) => {
                       const onlyDigits = sanitizeVerificationCode(
-                        event.target.value,
+                        event.target.value
                       );
                       setVerificationCodeByEmailId((previous) => ({
                         ...previous,
@@ -192,7 +192,7 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
                     }}
                     onPaste={(event) => {
                       event.preventDefault();
-                      const pastedValue = event.clipboardData.getData("text");
+                      const pastedValue = event.clipboardData.getData('text');
                       const onlyDigits = sanitizeVerificationCode(pastedValue);
                       setVerificationCodeByEmailId((previous) => ({
                         ...previous,
@@ -206,7 +206,7 @@ export function EmailCard({ user, onUserChange }: AccountCardBaseProps) {
                     disabled={isVerifying || verificationCodeValue.length !== 6}
                     onClick={() => handleVerifyEmail(user.id)}
                   >
-                    {isVerifying ? "Memverifikasi..." : "Verifikasi"}
+                    {isVerifying ? 'Memverifikasi...' : 'Verifikasi'}
                   </Button>
                 </div>
               </div>

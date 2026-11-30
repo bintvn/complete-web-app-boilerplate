@@ -14,9 +14,17 @@ function generateOpenapiDocument() {
   const dbMain = dataSource(appConfig);
   const authMiddleware = createAuthMiddleware(appConfig, dbMain);
   const coreContainer = createCoreContainer(appConfig, dbMain, authMiddleware);
-  const appContainer = createAppContainer(appConfig, dbMain, coreContainer.openapiModule, authMiddleware);
+  const appContainer = createAppContainer(
+    appConfig,
+    dbMain,
+    coreContainer.openapiModule,
+    authMiddleware
+  );
   const router = createRouter(coreContainer, appContainer);
-  const { container } = createApp(appConfig, router, { coreContainer, appContainer });
+  const { container } = createApp(appConfig, router, {
+    coreContainer,
+    appContainer,
+  });
   const openApiDocument = container.openapiModule.service.generateDocument();
   const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
 

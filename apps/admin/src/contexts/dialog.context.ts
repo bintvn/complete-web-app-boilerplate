@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext } from 'react';
 
 export interface DialogData {
   title: string;
@@ -9,9 +9,9 @@ export interface DialogData {
   okText?: string;
   cancelText?: string;
   cancelVariant?:
-    "link" | "default" | "destructive" | "outline" | "secondary" | "ghost";
+    'link' | 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost';
   okVariant?:
-    "link" | "default" | "destructive" | "outline" | "secondary" | "ghost";
+    'link' | 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost';
 }
 
 interface DialogContextType {
@@ -23,5 +23,5 @@ interface DialogContextType {
 }
 
 export const DialogContext = createContext<DialogContextType | undefined>(
-  undefined,
+  undefined
 );

@@ -1,33 +1,33 @@
-"use client";
+'use client';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
-import { apiRequest } from "@/lib/api";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { apiRequest } from '@/lib/api';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@complete-web-app-boilerplate/ui/components/card";
+} from '@complete-web-app-boilerplate/ui/components/card';
 import {
   Field,
   FieldError,
   FieldLabel,
-} from "@complete-web-app-boilerplate/ui/components/field";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
+} from '@complete-web-app-boilerplate/ui/components/field';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 
 const passwordSchema = z
   .object({
-    newPassword: z.string().min(8, "Password baru minimal 8 karakter"),
-    confirmPassword: z.string().min(1, "Konfirmasi password wajib diisi"),
+    newPassword: z.string().min(8, 'Password baru minimal 8 karakter'),
+    confirmPassword: z.string().min(1, 'Konfirmasi password wajib diisi'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Konfirmasi password tidak sama",
-    path: ["confirmPassword"],
+    message: 'Konfirmasi password tidak sama',
+    path: ['confirmPassword'],
   });
 
 type PasswordFormValues = z.infer<typeof passwordSchema>;
@@ -37,11 +37,11 @@ export function PasswordCard() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const form = useForm<PasswordFormValues>({
     resolver: zodResolver(passwordSchema),
-    mode: "onSubmit",
-    reValidateMode: "onSubmit",
+    mode: 'onSubmit',
+    reValidateMode: 'onSubmit',
     defaultValues: {
-      newPassword: "",
-      confirmPassword: "",
+      newPassword: '',
+      confirmPassword: '',
     },
   });
 
@@ -53,10 +53,10 @@ export function PasswordCard() {
         password: data.newPassword,
       });
       form.reset();
-      setFeedback("Password berhasil diperbarui.");
+      setFeedback('Password berhasil diperbarui.');
     } catch (error) {
       const message =
-        error instanceof Error ? error.message : "Gagal memperbarui password";
+        error instanceof Error ? error.message : 'Gagal memperbarui password';
       setFeedback(message);
     } finally {
       setIsSubmitting(false);

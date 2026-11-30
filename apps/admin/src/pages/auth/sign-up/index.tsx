@@ -1,22 +1,22 @@
-import { Link, useNavigate } from "react-router";
-import { type FormEvent, useState } from "react";
-import { useAuth } from "@/hooks/use-auth";
+import { Link, useNavigate } from 'react-router';
+import { type FormEvent, useState } from 'react';
+import { useAuth } from '@/hooks/use-auth';
 import {
   Card,
   CardContent,
-} from "@complete-web-app-boilerplate/ui/components/card";
-import { Logo } from "@/components/logo";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { Label } from "@complete-web-app-boilerplate/ui/components/label";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { AuthVideo } from "@/components/auth-video";
+} from '@complete-web-app-boilerplate/ui/components/card';
+import { Logo } from '@/components/logo';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { Label } from '@complete-web-app-boilerplate/ui/components/label';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { AuthVideo } from '@/components/auth-video';
 
 export default function SignUpPage() {
   const { signUp, resendVerification } = useAuth();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +31,7 @@ export default function SignUpPage() {
       try {
         await resendVerification(email);
       } catch (err) {
-        error = err instanceof Error ? err.message : "Gagal mengirim kode.";
+        error = err instanceof Error ? err.message : 'Gagal mengirim kode.';
       }
       navigate(`/auth/email-verification?email=${encodeURIComponent(email)}`, {
         replace: true,
@@ -44,7 +44,7 @@ export default function SignUpPage() {
             },
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal membuat akun");
+      setError(err instanceof Error ? err.message : 'Gagal membuat akun');
     } finally {
       setSubmitting(false);
     }
@@ -123,11 +123,11 @@ export default function SignUpPage() {
                       className="w-full cursor-pointer"
                       disabled={submitting}
                     >
-                      {submitting ? "Creating account..." : "Create Account"}
+                      {submitting ? 'Creating account...' : 'Create Account'}
                     </Button>
                   </div>
                   <div className="text-center text-sm">
-                    Have an account?{" "}
+                    Have an account?{' '}
                     <Link
                       to="/auth/sign-in"
                       className="underline underline-offset-4"
@@ -142,7 +142,7 @@ export default function SignUpPage() {
           </CardContent>
         </Card>
         <div className="text-muted-foreground mt-6 text-center text-xs text-balance">
-          By signing up, you agree to the terms of service and privacy policy{" "}
+          By signing up, you agree to the terms of service and privacy policy{' '}
           <a
             href={import.meta.env.VITE_BASE_URL}
             className="text-stone-500 hover:text-gray-400"

@@ -1,16 +1,16 @@
 /* eslint-disable react-refresh/only-export-components */
-import { lazy, Suspense } from "react";
+import { lazy, Suspense } from 'react';
 import {
   createBrowserRouter,
   isRouteErrorResponse,
   Outlet,
   useRouteError,
-} from "react-router";
-import { publicRoutes } from "./routes/public.route";
-import { protectedRoutes } from "./routes/protected.route";
-import { FullscreenLoader } from "@/components/fullscreen-loader";
+} from 'react-router';
+import { publicRoutes } from './routes/public.route';
+import { protectedRoutes } from './routes/protected.route';
+import { FullscreenLoader } from '@/components/fullscreen-loader';
 
-const NotFoundPage = lazy(() => import("../pages/not-found"));
+const NotFoundPage = lazy(() => import('../pages/not-found'));
 
 function ErrorBoundary() {
   const error = useRouteError();
@@ -19,7 +19,7 @@ function ErrorBoundary() {
     if (error.status === 404) return <NotFoundPage />;
 
   if (error instanceof Error)
-    if (error.message === "PAGE_NOT_FOUND") return <NotFoundPage />;
+    if (error.message === 'PAGE_NOT_FOUND') return <NotFoundPage />;
 
   return <div>Something went wrong!</div>;
 }
@@ -36,7 +36,7 @@ export const router = createBrowserRouter([
       ...publicRoutes,
       ...protectedRoutes,
       {
-        path: "*",
+        path: '*',
         element: <NotFoundPage />,
       },
     ],

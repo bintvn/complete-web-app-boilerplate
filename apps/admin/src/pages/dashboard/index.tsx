@@ -1,6 +1,6 @@
-import { lazy } from "react";
+import { lazy } from 'react';
 
-const QuickActions = lazy(() => import("./components/quick-actions"));
+const QuickActions = lazy(() => import('./components/quick-actions'));
 
 export default function DashboardPage() {
   return (

@@ -13,6 +13,7 @@ type CrudOpenApiOptions = {
   detailReturnsNotFound?: boolean;
 };
 
+/** Registers the contract for authenticated administrative CRUD operations. */
 export function registerCrudOpenApi(
   service: OpenapiService,
   options: CrudOpenApiOptions
@@ -36,6 +37,7 @@ export function registerCrudOpenApi(
   const commonErrors = {
     400: errors.badRequest,
     401: errors.unauthorized,
+    403: errors.forbidden,
     500: errors.internal,
   };
   const writeErrors = {

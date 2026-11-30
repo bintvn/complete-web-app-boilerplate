@@ -33,7 +33,7 @@ export async function start() {
       }
     }
 
-    const authMiddleware = createAuthMiddleware(appConfig);
+    const authMiddleware = createAuthMiddleware(appConfig, dbMain);
     const coreContainer = createCoreContainer(
       appConfig,
       dbMain,

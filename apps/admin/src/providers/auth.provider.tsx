@@ -1,8 +1,8 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { AuthContext, type AuthContextValue } from "../contexts/auth.context";
-import { FullscreenLoader } from "@/components/fullscreen-loader";
-import { AuthApiError } from "@/lib/auth-error";
-import { client } from "@complete-web-app-boilerplate/sdk/client.gen";
+import { type ReactNode, useEffect, useState } from 'react';
+import { AuthContext, type AuthContextValue } from '../contexts/auth.context';
+import { FullscreenLoader } from '@/components/fullscreen-loader';
+import { AuthApiError } from '@/lib/auth-error';
+import { client } from '@complete-web-app-boilerplate/sdk/client.gen';
 import {
   authMe,
   authRefresh,
@@ -14,11 +14,11 @@ import {
   authVerifyEmail,
   type AuthMeResponse,
   type AuthSessionResponse,
-} from "@complete-web-app-boilerplate/sdk";
+} from '@complete-web-app-boilerplate/sdk';
 
 client.setConfig({
   baseUrl: import.meta.env.VITE_API_URL,
-  credentials: "include",
+  credentials: 'include',
 });
 let accessToken: string | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -50,23 +50,23 @@ async function refresh(): Promise<string | null> {
 }
 client.interceptors.request.use((request) => {
   if (accessToken)
-    request.headers.set("Authorization", `Bearer ${accessToken}`);
+    request.headers.set('Authorization', `Bearer ${accessToken}`);
   requestCopies.set(request, request.clone());
   return request;
 });
 client.interceptors.response.use(async (response, request) => {
   const path = new URL(request.url).pathname;
   const publicAuth = [
-    "/auth/refresh",
-    "/auth/sign-in",
-    "/auth/sign-up",
-    "/auth/verify/email",
-    "/auth/verify/email/resend",
+    '/auth/refresh',
+    '/auth/sign-in',
+    '/auth/sign-up',
+    '/auth/verify/email',
+    '/auth/verify/email/resend',
   ].includes(path);
   if (response.status !== 401 || publicAuth) return response;
   const previousToken = request.headers
-    .get("Authorization")
-    ?.replace(/^Bearer /, "");
+    .get('Authorization')
+    ?.replace(/^Bearer /, '');
   const nextToken =
     accessToken && previousToken !== accessToken
       ? accessToken
@@ -74,7 +74,7 @@ client.interceptors.response.use(async (response, request) => {
   if (!nextToken) return response;
   const retry = requestCopies.get(request);
   if (!retry) return response;
-  retry.headers.set("Authorization", `Bearer ${nextToken}`);
+  retry.headers.set('Authorization', `Bearer ${nextToken}`);
   const retriedResponse = await fetch(retry);
   if (retriedResponse.status === 401) {
     accessToken = null;
@@ -84,9 +84,9 @@ client.interceptors.response.use(async (response, request) => {
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthMeResponse["data"] | null>(null);
-  const [session, setSession] = useState<AuthSessionResponse["data"] | null>(
-    null,
+  const [user, setUser] = useState<AuthMeResponse['data'] | null>(null);
+  const [session, setSession] = useState<AuthSessionResponse['data'] | null>(
+    null
   );
   const [initializing, setInitializing] = useState(true);
   useEffect(() => {

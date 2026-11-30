@@ -3,11 +3,11 @@ import {
   InputOTPGroup,
   InputOTPSeparator,
   InputOTPSlot,
-} from "@complete-web-app-boilerplate/ui/components/input-otp";
+} from '@complete-web-app-boilerplate/ui/components/input-otp';
 
 type InputOTPWithSeparatorProps = Omit<
   React.ComponentProps<typeof InputOTP>,
-  "maxLength" | "children" | "render"
+  'maxLength' | 'children' | 'render'
 >;
 
 export function InputOTPWithSeparator(props: InputOTPWithSeparatorProps) {

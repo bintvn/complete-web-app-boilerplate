@@ -1,13 +1,13 @@
-import { z } from "zod";
-import { baseSchema } from "../../core/base.schema.js";
+import { z } from 'zod';
+import { baseSchema } from '../../core/base.schema.js';
 import {
   categoryBaseSchema,
   CategorySchema,
-} from "../category/fields.schema.js";
+} from '../category/fields.schema.js';
 import {
   userBaseSchema,
   UserBaseSchema,
-} from "../../core/modules/user/user.schema.js";
+} from '../../core/modules/user/user.schema.js';
 
 export const postBaseSchema = baseSchema
   .extend({
@@ -15,7 +15,7 @@ export const postBaseSchema = baseSchema
     slug: z.string(),
     content: z.string().nullable().optional(),
   })
-  .openapi("PostBase");
+  .openapi('PostBase');
 
 export type PostBaseSchema = z.infer<typeof postBaseSchema>;
 export type PostSchema = PostBaseSchema & {
@@ -32,7 +32,7 @@ export const postSchema: z.ZodType<PostSchema> = postBaseSchema
       return userBaseSchema;
     },
   })
-  .openapi("Post");
+  .openapi('Post');
 
 export const createPostSchema = z.strictObject({
   title: postBaseSchema.shape.title,

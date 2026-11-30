@@ -10,9 +10,9 @@ const createCategoryRouter = (
 
   postRoutes.get('/', categoryController.getAll);
   postRoutes.get('/:id', categoryController.get);
-  postRoutes.post('/', authMiddleware, categoryController.create);
-  postRoutes.patch('/:id', authMiddleware, categoryController.update);
-  postRoutes.delete('/:id', authMiddleware, categoryController.delete);
+  postRoutes.post('/', authMiddleware(), categoryController.create);
+  postRoutes.patch('/:id', authMiddleware(), categoryController.update);
+  postRoutes.delete('/:id', authMiddleware(), categoryController.delete);
 
   return postRoutes;
 };

@@ -1,4 +1,4 @@
-import { BedDouble } from "lucide-react";
+import { BedDouble } from 'lucide-react';
 
 export function Logo({
   size = 24,

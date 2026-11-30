@@ -1,10 +1,10 @@
-import { ChevronRight, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@complete-web-app-boilerplate/ui/components/collapsible";
+} from '@complete-web-app-boilerplate/ui/components/collapsible';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -15,8 +15,8 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   useSidebar,
-} from "@complete-web-app-boilerplate/ui/components/sidebar";
-import { Link } from "react-router";
+} from '@complete-web-app-boilerplate/ui/components/sidebar';
+import { Link } from 'react-router';
 
 export type SharedNavItem = {
   title: string;
@@ -40,7 +40,7 @@ function isPathMatch(targetUrl: string, pathname: string) {
 export function NavMain({ label, items, pathname }: NavMainProps) {
   const { openMobile, setOpenMobile } = useSidebar();
   const [manualOpenMap, setManualOpenMap] = useState<Record<string, boolean>>(
-    {},
+    {}
   );
 
   return (

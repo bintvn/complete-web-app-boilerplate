@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@complete-web-app-boilerplate/ui/components/dropdown-menu";
-import { Plus, Settings, FileText, Download } from "lucide-react";
+} from '@complete-web-app-boilerplate/ui/components/dropdown-menu';
+import { Plus, Settings, FileText, Download } from 'lucide-react';
 
 export default function QuickActions() {
   return (

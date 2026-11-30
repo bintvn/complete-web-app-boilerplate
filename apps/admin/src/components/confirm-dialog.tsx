@@ -7,7 +7,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@complete-web-app-boilerplate/ui/components/alert-dialog";
+} from '@complete-web-app-boilerplate/ui/components/alert-dialog';
 
 type ConfirmDialogProps = {
   show?: boolean;
@@ -16,21 +16,21 @@ type ConfirmDialogProps = {
   cancelText?: string;
   okText?: string;
   cancelVariant?:
-    | "link"
-    | "default"
-    | "destructive"
-    | "outline"
-    | "secondary"
-    | "ghost"
+    | 'link'
+    | 'default'
+    | 'destructive'
+    | 'outline'
+    | 'secondary'
+    | 'ghost'
     | null
     | undefined;
   okVariant?:
-    | "link"
-    | "default"
-    | "destructive"
-    | "outline"
-    | "secondary"
-    | "ghost"
+    | 'link'
+    | 'default'
+    | 'destructive'
+    | 'outline'
+    | 'secondary'
+    | 'ghost'
     | null
     | undefined;
   onOpenChange?: (open: boolean) => void;
@@ -71,15 +71,15 @@ export function ConfirmDialog({
           {onConfirm ? (
             <>
               <AlertDialogCancel variant={cancelVariant} onClick={handleCancel}>
-                {cancelText || "No"}
+                {cancelText || 'No'}
               </AlertDialogCancel>
               <AlertDialogAction variant={okVariant} onClick={handleOk}>
-                {okText || "Yes"}
+                {okText || 'Yes'}
               </AlertDialogAction>
             </>
           ) : (
             <AlertDialogCancel variant={cancelVariant} onClick={handleCancel}>
-              {cancelText || "Close"}
+              {cancelText || 'Close'}
             </AlertDialogCancel>
           )}
         </AlertDialogFooter>

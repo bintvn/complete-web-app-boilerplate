@@ -2,7 +2,7 @@ export class AuthApiError extends Error {
   code?: string;
   constructor(error: unknown) {
     const value =
-      error && typeof error === "object"
+      error && typeof error === 'object'
         ? (error as {
             message?: string;
             code?: string;
@@ -12,10 +12,10 @@ export class AuthApiError extends Error {
     super(
       value.message ||
         value.errors
-          ?.map((issue) => (typeof issue === "string" ? issue : issue.message))
+          ?.map((issue) => (typeof issue === 'string' ? issue : issue.message))
           .filter(Boolean)
-          .join(", ") ||
-        "Permintaan gagal. Silakan coba lagi.",
+          .join(', ') ||
+        'Permintaan gagal. Silakan coba lagi.'
     );
     this.code = value.code;
   }

@@ -1,9 +1,9 @@
-import { Link, useNavigate } from "react-router";
-import { ArrowLeft, LayoutDashboardIcon, LogInIcon } from "lucide-react";
-import { useEffect } from "react";
-import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { BackgroundShell } from "@/components/background-shell";
+import { Link, useNavigate } from 'react-router';
+import { ArrowLeft, LayoutDashboardIcon, LogInIcon } from 'lucide-react';
+import { useEffect } from 'react';
+import { useAuth } from '@/hooks/use-auth';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { BackgroundShell } from '@/components/background-shell';
 
 export default function NotFoundPage() {
   const { user } = useAuth();
@@ -22,7 +22,7 @@ export default function NotFoundPage() {
             Page Not Found
           </h1>
           <p className="text-muted-foreground mt-3 text-sm leading-6">
-            {user ? `Halo ${user.name}! ` : ""}Page you are looking for does not
+            {user ? `Halo ${user.name}! ` : ''}Page you are looking for does not
             exist or has been removed.
           </p>
           <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">

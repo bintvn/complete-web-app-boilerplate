@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { apiRequest } from "@/lib/api";
-import { useDialog } from "@/hooks/use-dialog";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { Card } from "@complete-web-app-boilerplate/ui/components/Card";
-import { CardContent } from "@complete-web-app-boilerplate/ui/components/Card";
+import { useState } from 'react';
+import { apiRequest } from '@/lib/api';
+import { useDialog } from '@/hooks/use-dialog';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { Card } from '@complete-web-app-boilerplate/ui/components/Card';
+import { CardContent } from '@complete-web-app-boilerplate/ui/components/Card';
 
 export function DeleteAccountCard() {
   const { openDialog, closeDialog } = useDialog();
@@ -14,9 +14,9 @@ export function DeleteAccountCard() {
 
   function handleDeleteAccount() {
     openDialog({
-      title: "Konfirmasi Penghapuskan Akun",
+      title: 'Konfirmasi Penghapuskan Akun',
       message:
-        "Apakah anda yakin ingin menghapus akun anda? Akun anda tidak dapat dikembalikan. Tindakan ini akan menghapus semua data yang terkait dengan akun anda.",
+        'Apakah anda yakin ingin menghapus akun anda? Akun anda tidak dapat dikembalikan. Tindakan ini akan menghapus semua data yang terkait dengan akun anda.',
       onCancel() {
         closeDialog();
       },
@@ -28,16 +28,16 @@ export function DeleteAccountCard() {
           window.location.reload();
         } catch (error) {
           const message =
-            error instanceof Error ? error.message : "Gagal menghapus akun";
+            error instanceof Error ? error.message : 'Gagal menghapus akun';
           setErrorMessage(message);
           closeDialog();
         } finally {
           setIsDeleting(false);
         }
       },
-      cancelText: "Batal",
-      okText: "Hapus Permanen",
-      okVariant: "destructive",
+      cancelText: 'Batal',
+      okText: 'Hapus Permanen',
+      okVariant: 'destructive',
     });
   }
 
@@ -61,7 +61,7 @@ export function DeleteAccountCard() {
             className="cursor-pointer"
             disabled={isDeleting}
           >
-            {isDeleting ? "Menghapus..." : "Hapus Akun"}
+            {isDeleting ? 'Menghapus...' : 'Hapus Akun'}
           </Button>
         </div>
       </CardContent>

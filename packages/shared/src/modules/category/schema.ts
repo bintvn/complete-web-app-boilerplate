@@ -1,6 +1,6 @@
-import { z } from "zod";
-import { commonSchema } from "../../core/common.schema.js";
-import { categoryBaseSchema } from "./fields.schema.js";
+import { z } from 'zod';
+import { commonSchema } from '../../core/common.schema.js';
+import { categoryBaseSchema } from './fields.schema.js';
 
 const { name, slug } = commonSchema;
 export const createCategorySchema = z.strictObject({

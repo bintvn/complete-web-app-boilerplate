@@ -1,28 +1,28 @@
-"use client";
+'use client';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
-import { apiRequest } from "@/lib/api";
-import { type AccountCardBaseProps } from "./types";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { apiRequest } from '@/lib/api';
+import { type AccountCardBaseProps } from './types';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@complete-web-app-boilerplate/ui/components/card";
+} from '@complete-web-app-boilerplate/ui/components/card';
 import {
   Field,
   FieldError,
   FieldLabel,
-} from "@complete-web-app-boilerplate/ui/components/field";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
+} from '@complete-web-app-boilerplate/ui/components/field';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 
 const personalInfoSchema = z.object({
-  name: z.string().min(1, "Nama lengkap wajib diisi"),
+  name: z.string().min(1, 'Nama lengkap wajib diisi'),
 });
 
 type PersonalInfoFormValues = z.infer<typeof personalInfoSchema>;
@@ -33,16 +33,16 @@ export function PersonalInfoCard({ user, onUserChange }: AccountCardBaseProps) {
 
   const form = useForm<PersonalInfoFormValues>({
     resolver: zodResolver(personalInfoSchema),
-    mode: "onSubmit",
-    reValidateMode: "onSubmit",
+    mode: 'onSubmit',
+    reValidateMode: 'onSubmit',
     defaultValues: {
-      name: "",
+      name: '',
     },
   });
 
   useEffect(() => {
     form.reset({
-      name: user?.name ?? "",
+      name: user?.name ?? '',
     });
   }, [form, user]);
 
@@ -54,12 +54,12 @@ export function PersonalInfoCard({ user, onUserChange }: AccountCardBaseProps) {
         name: data.name,
       });
       onUserChange(result.data);
-      setFeedback("Informasi pribadi berhasil diperbarui.");
+      setFeedback('Informasi pribadi berhasil diperbarui.');
     } catch (error) {
       const message =
         error instanceof Error
           ? error.message
-          : "Gagal memperbarui informasi pribadi";
+          : 'Gagal memperbarui informasi pribadi';
       setFeedback(message);
     } finally {
       setIsSubmitting(false);

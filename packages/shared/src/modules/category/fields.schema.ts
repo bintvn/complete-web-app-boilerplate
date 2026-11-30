@@ -1,13 +1,13 @@
-import { z } from "zod";
-import { baseSchema } from "../../core/base.schema.js";
-import { postBaseSchema, PostBaseSchema } from "../post/schema.js";
+import { z } from 'zod';
+import { baseSchema } from '../../core/base.schema.js';
+import { postBaseSchema, PostBaseSchema } from '../post/schema.js';
 
 export const categoryBaseSchema = baseSchema
   .extend({
     name: z.string(),
     slug: z.string(),
   })
-  .openapi("CategoryBase");
+  .openapi('CategoryBase');
 
 export type CategorySchema = z.infer<typeof categoryBaseSchema> & {
   posts?: PostBaseSchema[];
@@ -19,4 +19,4 @@ export const categorySchema: z.ZodType<CategorySchema> = categoryBaseSchema
       return postBaseSchema.array().optional();
     },
   })
-  .openapi("Category");
+  .openapi('Category');

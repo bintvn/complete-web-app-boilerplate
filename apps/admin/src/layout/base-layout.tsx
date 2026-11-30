@@ -1,24 +1,24 @@
-import { Link, useLocation, useNavigate } from "react-router";
-import { useState } from "react";
-import { cn } from "../lib/utils";
-import type { UserMenuItem } from "../components/nav-user";
-import { useSidebarConfig } from "@/contexts/sidebar.context";
-import type { SearchDTO } from "@/types/common";
-import type { UserDTO } from "@/types/dtos";
-import type { ApiSuccess } from "@/types/api";
-import { useIsMobile } from "@complete-web-app-boilerplate/ui/hooks/use-mobile";
-import { useTheme } from "@/hooks/use-theme";
-import { useIsDarkMode } from "@/hooks/use-is-dark-mode";
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useState } from 'react';
+import { cn } from '../lib/utils';
+import type { UserMenuItem } from '../components/nav-user';
+import { useSidebarConfig } from '@/contexts/sidebar.context';
+import type { SearchDTO } from '@/types/common';
+import type { UserDTO } from '@/types/dtos';
+import type { ApiSuccess } from '@/types/api';
+import { useIsMobile } from '@complete-web-app-boilerplate/ui/hooks/use-mobile';
+import { useTheme } from '@/hooks/use-theme';
+import { useIsDarkMode } from '@/hooks/use-is-dark-mode';
 import {
   SidebarInset,
   SidebarProvider,
-} from "@complete-web-app-boilerplate/ui/components/sidebar";
-import { Logo } from "@/components/logo";
-import { type NavGroup, AppSidebar } from "@/components/app-sidebar";
-import { MainContent } from "@/components/main-content";
-import { ModeToggle } from "@/components/mode-toggle";
-import { SearchSiteHeader } from "@/components/search-site-header";
-import { SiteFooter } from "@/components/site-footer";
+} from '@complete-web-app-boilerplate/ui/components/sidebar';
+import { Logo } from '@/components/logo';
+import { type NavGroup, AppSidebar } from '@/components/app-sidebar';
+import { MainContent } from '@/components/main-content';
+import { ModeToggle } from '@/components/mode-toggle';
+import { SearchSiteHeader } from '@/components/search-site-header';
+import { SiteFooter } from '@/components/site-footer';
 
 export function BaseLayout({
   children,
@@ -53,15 +53,15 @@ export function BaseLayout({
     <SidebarProvider
       style={
         {
-          "--sidebar-width": "16rem",
-          "--sidebar-width-icon": "3rem",
-          "--header-height": "calc(var(--spacing) * 14)",
-          "--footer-height": "calc(var(--spacing) * 18)",
+          '--sidebar-width': '16rem',
+          '--sidebar-width-icon': '3rem',
+          '--header-height': 'calc(var(--spacing) * 14)',
+          '--footer-height': 'calc(var(--spacing) * 18)',
         } as React.CSSProperties
       }
       className={cn(
-        config.collapsible === "none" ? "sidebar-none-mode" : "",
-        "bg-transparent!",
+        config.collapsible === 'none' ? 'sidebar-none-mode' : '',
+        'bg-transparent!'
       )}
     >
       <AppSidebar
@@ -75,12 +75,12 @@ export function BaseLayout({
           try {
             setSignOutError(null);
             await onSignOut();
-            navigate("/auth/sign-in", { replace: true });
+            navigate('/auth/sign-in', { replace: true });
           } catch (error) {
             setSignOutError(
               error instanceof Error
                 ? error.message
-                : "Gagal keluar. Silakan coba lagi.",
+                : 'Gagal keluar. Silakan coba lagi.'
             );
           }
         }}
@@ -107,14 +107,14 @@ export function BaseLayout({
       />
       <SidebarInset
         className={cn(
-          isDarkMode ? "bg-black/30" : "bg-transparent",
-          "relative overflow-hidden flex min-h-0 flex-col",
+          isDarkMode ? 'bg-black/30' : 'bg-transparent',
+          'relative overflow-hidden flex min-h-0 flex-col'
         )}
       >
         <SearchSiteHeader
           className={cn(
-            "absolute top-0 right-0 left-0 z-20 border-b",
-            "bg-background/40 backdrop-blur-md supports-backdrop-filter:bg-background/30",
+            'absolute top-0 right-0 left-0 z-20 border-b',
+            'bg-background/40 backdrop-blur-md supports-backdrop-filter:bg-background/30'
           )}
           isMobile={isMobile}
           onSearch={async (query) => {
@@ -127,7 +127,7 @@ export function BaseLayout({
           rightActions={
             <ModeToggle
               isDarkMode={isDarkMode}
-              onToggle={() => setTheme(isDarkMode ? "light" : "dark")}
+              onToggle={() => setTheme(isDarkMode ? 'light' : 'dark')}
               theme={theme}
             />
           }
@@ -140,8 +140,8 @@ export function BaseLayout({
         <MainContent>{children}</MainContent>
         <SiteFooter
           className={cn(
-            "absolute right-0 bottom-0 left-0 z-20 border-t rounded-b-none h-14 md:h-(--footer-height)",
-            "bg-background/40 backdrop-blur-md supports-backdrop-filter:bg-background/30",
+            'absolute right-0 bottom-0 left-0 z-20 border-t rounded-b-none h-14 md:h-(--footer-height)',
+            'bg-background/40 backdrop-blur-md supports-backdrop-filter:bg-background/30'
           )}
         />
       </SidebarInset>

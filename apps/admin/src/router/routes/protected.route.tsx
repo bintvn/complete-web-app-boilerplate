@@ -1,14 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
-import { BaseLayout } from "@/layout";
-import { type RouteObject, Navigate, Outlet, useLocation } from "react-router";
-import { lazy } from "react";
-import { sidebarMenu, userMenu } from "../../sidebarMenu";
-import { useAuth } from "@/hooks/use-auth";
+import { BaseLayout } from '@/layout';
+import { type RouteObject, Navigate, Outlet, useLocation } from 'react-router';
+import { lazy } from 'react';
+import { sidebarMenu, userMenu } from '../../sidebarMenu';
+import { useAuth } from '@/hooks/use-auth';
 
-const DashboardPage = lazy(() => import("@/pages/dashboard/index"));
-const StreamPage = lazy(() => import("@/pages/stream/index"));
-const AccountPage = lazy(() => import("@/pages/setting/account"));
-const SettingPage = lazy(() => import("@/pages/setting/index"));
+const DashboardPage = lazy(() => import('@/pages/dashboard/index'));
+const StreamPage = lazy(() => import('@/pages/stream/index'));
+const AccountPage = lazy(() => import('@/pages/setting/account'));
+const SettingPage = lazy(() => import('@/pages/setting/index'));
 
 function ProtectedRoute() {
   const { signOut, user } = useAuth();
@@ -27,11 +27,11 @@ function ProtectedRoute() {
     <BaseLayout
       sidebarBrand={{
         title: import.meta.env.VITE_APP_NAME,
-        subtitle: "Dashboard",
+        subtitle: 'Dashboard',
       }}
       user={user}
       onSearch={async () => {
-        throw new Error("Pencarian belum tersedia.");
+        throw new Error('Pencarian belum tersedia.');
       }}
       onSignOut={signOut}
       sidebarMenu={sidebarMenu}
@@ -47,19 +47,19 @@ export const protectedRoutes: RouteObject[] = [
     element: <ProtectedRoute />,
     children: [
       {
-        path: "/",
+        path: '/',
         element: <DashboardPage />,
       },
       {
-        path: "/stream",
+        path: '/stream',
         element: <StreamPage />,
       },
       {
-        path: "/setting/account",
+        path: '/setting/account',
         element: <AccountPage />,
       },
       {
-        path: "/setting",
+        path: '/setting',
         element: <SettingPage />,
       },
     ],

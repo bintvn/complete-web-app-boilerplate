@@ -1,5 +1,5 @@
-import * as React from "react";
-import BokehBackground from "./bokeh-background";
+import * as React from 'react';
+import BokehBackground from './bokeh-background';
 
 type BackgroundShellProps = {
   children: React.ReactNode;
@@ -18,7 +18,7 @@ export function BackgroundShell({
         </div>
         <div className="absolute inset-0 bg-transparent dark:bg-transparent" />
       </div>
-      <div className={contentClassName ?? "relative z-10"}>{children}</div>
+      <div className={contentClassName ?? 'relative z-10'}>{children}</div>
     </div>
   );
 }

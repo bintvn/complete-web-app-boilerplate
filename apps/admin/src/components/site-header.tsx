@@ -1,10 +1,10 @@
-import { LoaderCircle, Search } from "lucide-react";
-import { Button } from "@complete-web-app-boilerplate/ui/components/button";
-import { Input } from "@complete-web-app-boilerplate/ui/components/input";
-import { Separator } from "@complete-web-app-boilerplate/ui/components/separator";
-import { SidebarTrigger } from "@complete-web-app-boilerplate/ui/components/sidebar";
-import { cn } from "../lib/utils";
-import type { SearchDTO } from "@/types/common";
+import { LoaderCircle, Search } from 'lucide-react';
+import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { Separator } from '@complete-web-app-boilerplate/ui/components/separator';
+import { SidebarTrigger } from '@complete-web-app-boilerplate/ui/components/sidebar';
+import { cn } from '../lib/utils';
+import type { SearchDTO } from '@/types/common';
 
 type SiteHeaderProps = {
   className?: string;
@@ -42,8 +42,8 @@ export function SiteHeader({
   return (
     <header
       className={cn(
-        "flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear",
-        className,
+        'flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear',
+        className
       )}
     >
       <div className="flex w-full items-center gap-1 px-4 py-3 lg:gap-2 lg:px-6">
@@ -63,12 +63,12 @@ export function SiteHeader({
             onChange={(event) => onChangeQuery(event.target.value)}
             onFocus={onFocus}
             onKeyDown={(event) => {
-              if (event.key === "Escape") onClosePanel();
+              if (event.key === 'Escape') onClosePanel();
             }}
             placeholder={
               isMobile
-                ? "Cari kamar, penghuni, inv..."
-                : "Cari kamar, penghuni, invoice..."
+                ? 'Cari kamar, penghuni, inv...'
+                : 'Cari kamar, penghuni, invoice...'
             }
             className="h-9 pl-9 text-sm"
           />

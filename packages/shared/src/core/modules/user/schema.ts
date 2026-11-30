@@ -1,15 +1,15 @@
-import { z } from "zod";
-import { commonSchema } from "../../common.schema.js";
-import { extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
-import { baseSchema } from "../../base.schema.js";
+import { z } from 'zod';
+import { commonSchema } from '../../common.schema.js';
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { baseSchema } from '../../base.schema.js';
 import {
   SessionBaseSchema,
   sessionBaseSchema,
-} from "../auth/session.schema.js";
+} from '../auth/session.schema.js';
 import {
   postBaseSchema,
   PostBaseSchema,
-} from "../../../modules/post/schema.js";
+} from '../../../modules/post/schema.js';
 
 extendZodWithOpenApi(z);
 
@@ -21,7 +21,7 @@ export const userBaseSchema = baseSchema
     name,
     email,
   })
-  .openapi("UserBase");
+  .openapi('UserBase');
 
 export type UserBaseSchema = z.infer<typeof userBaseSchema>;
 
@@ -39,7 +39,7 @@ export const userSchema: z.ZodType<UserSchema> = userBaseSchema
       return postBaseSchema.array();
     },
   })
-  .openapi("User");
+  .openapi('User');
 
 export const createUserSchema = z.strictObject({
   isEmailVerified: z.boolean().optional(),

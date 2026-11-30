@@ -1,19 +1,19 @@
-import { z } from "zod";
-import { commonSchema } from "../../common.schema.js";
-import { baseSchema } from "../../base.schema.js";
-import { userBaseSchema, UserBaseSchema } from "../user/user.schema.js";
+import { z } from 'zod';
+import { commonSchema } from '../../common.schema.js';
+import { baseSchema } from '../../base.schema.js';
+import { userBaseSchema, UserBaseSchema } from '../user/user.schema.js';
 
 const { name, slug, description } = commonSchema;
 export const roleBaseSchema = baseSchema
   .extend({
     name,
     slug: slug.openapi({
-      description: "The slug of the role",
-      example: "admin",
+      description: 'The slug of the role',
+      example: 'admin',
     }),
     description: description.nullable(),
   })
-  .openapi("RoleBase");
+  .openapi('RoleBase');
 
 export type RoleBaseSchema = z.infer<typeof roleBaseSchema>;
 export type RoleSchema = RoleBaseSchema & {

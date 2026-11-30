@@ -1,5 +1,5 @@
-import type { TokenDTO } from "./token.dto";
-import type { UserDTO } from "./user.dto";
+import type { TokenDTO } from './token.dto';
+import type { UserDTO } from './user.dto';
 
 export type SessionDTO = {
   id: string;

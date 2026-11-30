@@ -7,4 +7,4 @@ export const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 
 export const REDIRECT_TRAILING_SLASH =
   process.env.REDIRECT_TRAILING_SLASH === 'true';
-export const ADMIN_ROLE_SLUG = process.env.ADMIN_ROLE_SLUG;
+export const ADMIN_ROLE_SLUG = process.env.ADMIN_ROLE_SLUG || 'admin';

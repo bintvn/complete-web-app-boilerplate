@@ -14,6 +14,11 @@ import {
   resendEmailVerificationSchema,
   signInSchema,
   verifyEmailSchema,
+  verifyChangedEmailSchema,
+  requestPasswordResetSchema,
+  verifyPasswordResetSchema,
+  completePasswordResetSchema,
+  passwordResetTokenResponseSchema,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import {
   apiErrorSchema,
@@ -37,24 +42,11 @@ export function registerAuthOpenApi(service: OpenapiService) {
     ),
   };
   const bodyErrors = { 400: badRequest, 413: errors.payloadTooLarge };
-  const setCookie = {
-    'Set-Cookie': {
-      description:
-        'Sets or clears the signed, HttpOnly token cookie when configured.',
-      schema: { type: 'string' as const },
-    },
-  };
-  const tokenResponse = {
-    ...service.jsonResponse(
-      'Access and refresh tokens.',
-      authTokenResponseSchema
-    ),
-    headers: setCookie,
-  };
-  const signedOut = {
-    ...service.jsonResponse('Signed out.', authSuccessSchema),
-    headers: setCookie,
-  };
+  const tokenResponse = service.jsonResponse(
+    'Access and refresh tokens.',
+    authTokenResponseSchema
+  );
+  const signedOut = service.jsonResponse('Signed out.', authSuccessSchema);
 
   function register(
     route: Omit<RouteConfig, 'tags' | 'security'>,
@@ -111,17 +103,8 @@ export function registerAuthOpenApi(service: OpenapiService) {
       path: '/refresh',
       operationId: 'authRefresh',
       summary: 'Refresh access and refresh tokens',
-      description:
-        'Provide a refresh token in the JSON body or use the signed token cookie. The body token takes precedence.',
-      parameters: [
-        {
-          name: 'token',
-          in: 'cookie',
-          description: 'Signed refresh token cookie set by the server.',
-          schema: { type: 'string' },
-        },
-      ],
-      request: { body: jsonBody(refreshSchema, false) },
+      description: 'Provide the refresh token in the JSON body.',
+      request: { body: jsonBody(refreshSchema) },
       responses: {
         200: tokenResponse,
         401: errors.unauthorized,
@@ -153,6 +136,51 @@ export function registerAuthOpenApi(service: OpenapiService) {
       request: { body: jsonBody(resendEmailVerificationSchema) },
       responses: {
         202: service.jsonResponse('Request accepted.', authSuccessSchema),
+        ...bodyErrors,
+      },
+    },
+    false
+  );
+  register(
+    {
+      method: 'post',
+      path: '/password-reset/request',
+      operationId: 'authRequestPasswordReset',
+      summary: 'Request a password reset code',
+      request: { body: jsonBody(requestPasswordResetSchema) },
+      responses: {
+        202: service.jsonResponse('Request accepted.', authSuccessSchema),
+        ...bodyErrors,
+      },
+    },
+    false
+  );
+  register(
+    {
+      method: 'post',
+      path: '/password-reset/verify',
+      operationId: 'authVerifyPasswordReset',
+      summary: 'Exchange a reset code for a proof',
+      request: { body: jsonBody(verifyPasswordResetSchema) },
+      responses: {
+        200: service.jsonResponse(
+          'Reset proof.',
+          passwordResetTokenResponseSchema
+        ),
+        ...bodyErrors,
+      },
+    },
+    false
+  );
+  register(
+    {
+      method: 'post',
+      path: '/password-reset/complete',
+      operationId: 'authCompletePasswordReset',
+      summary: 'Complete a password reset',
+      request: { body: jsonBody(completePasswordResetSchema) },
+      responses: {
+        200: service.jsonResponse('Password reset.', authSuccessSchema),
         ...bodyErrors,
       },
     },
@@ -227,14 +255,26 @@ export function registerAuthOpenApi(service: OpenapiService) {
     method: 'post',
     path: '/change-email',
     operationId: 'authChangeEmail',
-    summary: 'Change the user email',
+    summary: 'Request verification of a new email',
     request: { body: jsonBody(changeEmailSchema) },
     responses: {
       200: service.jsonResponse(
-        'Email successfully changed',
+        'Verification code requested',
         authMessageResponseSchema
       ),
       404: errors.notFound,
+      ...bodyErrors,
+    },
+  });
+  register({
+    method: 'post',
+    path: '/change-email/verify',
+    operationId: 'authVerifyChangedEmail',
+    summary: 'Verify and apply a new email',
+    request: { body: jsonBody(verifyChangedEmailSchema) },
+    responses: {
+      200: service.jsonResponse('Email changed.', authMessageResponseSchema),
+      409: errors.conflict,
       ...bodyErrors,
     },
   });

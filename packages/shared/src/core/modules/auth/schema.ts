@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { userResponseSchema } from "../user/schema.js";
+import { z } from 'zod';
+import { userResponseSchema } from '../user/schema.js';
 
 const password = z.string().min(8).max(128);
 
@@ -31,8 +31,21 @@ export const verifyEmailSchema = resendEmailVerificationSchema.extend({
     .regex(/^[0-9]+$/),
 });
 
+export const requestPasswordResetSchema = resendEmailVerificationSchema;
+export const verifyPasswordResetSchema = verifyEmailSchema;
+export const completePasswordResetSchema = resendEmailVerificationSchema.extend(
+  {
+    token: z.string().min(1).max(128),
+    newPassword: password,
+  }
+);
+export const passwordResetTokenResponseSchema = z.object({
+  success: z.literal(true),
+  data: z.object({ token: z.string() }),
+});
+
 export const refreshSchema = z.object({
-  refreshToken: z.string().min(1).optional(),
+  refreshToken: z.string().min(1),
 });
 
 export const changePasswordSchema = z.object({
@@ -43,6 +56,13 @@ export const changePasswordSchema = z.object({
 
 export const changeEmailSchema = z.object({
   newEmail: z.email(),
+});
+
+export const verifyChangedEmailSchema = changeEmailSchema.extend({
+  code: z
+    .string()
+    .length(6)
+    .regex(/^[0-9]+$/),
 });
 
 export const sessionInfoSchema = z.object({
@@ -74,7 +94,7 @@ export const authMessageResponseSchema = authSuccessSchema.extend({
 export const authTokensSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
-  tokenType: z.literal("Bearer"),
+  tokenType: z.literal('Bearer'),
   accessTokenExpiresIn: z.number(),
   refreshTokenExpiresIn: z.number(),
 });

@@ -5,8 +5,8 @@ import {
   Settings,
   UserCircle,
   type LucideIcon,
-} from "lucide-react";
-import { Logo } from "./logo";
+} from 'lucide-react';
+import { Logo } from './logo';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,14 +15,14 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@complete-web-app-boilerplate/ui/components/dropdown-menu";
+} from '@complete-web-app-boilerplate/ui/components/dropdown-menu';
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@complete-web-app-boilerplate/ui/components/sidebar";
-import { Link } from "react-router";
+} from '@complete-web-app-boilerplate/ui/components/sidebar';
+import { Link } from 'react-router';
 
 export type UserMenuItem = {
   url: string;
@@ -38,9 +38,9 @@ type NavUserProps = {
 };
 
 const defaultMenu: UserMenuItem[] = [
-  { url: "/setting/account", label: "Akun", icon: UserCircle },
-  { url: "/setting/billing", label: "Billing", icon: CreditCard },
-  { url: "/setting", label: "Pengaturan", icon: Settings },
+  { url: '/setting/account', label: 'Akun', icon: UserCircle },
+  { url: '/setting/billing', label: 'Billing', icon: CreditCard },
+  { url: '/setting', label: 'Pengaturan', icon: Settings },
 ];
 
 export function NavUser({ name, email, onSignOut, menu }: NavUserProps) {
@@ -72,7 +72,7 @@ export function NavUser({ name, email, onSignOut, menu }: NavUserProps) {
           </DropdownMenuTrigger>
           <DropdownMenuContent
             className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
-            side={isMobile ? "bottom" : "right"}
+            side={isMobile ? 'bottom' : 'right'}
             align="end"
             sideOffset={4}
           >

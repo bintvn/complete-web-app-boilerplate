@@ -34,7 +34,7 @@ const createAuthModule = (
   authMiddleware: AuthMiddleware
 ): AuthModule => {
   const service = new AuthService(dependencies, config);
-  const controller = new AuthController(config, service);
+  const controller = new AuthController(service);
   const router = createAuthRouter(controller, authMiddleware);
 
   registerAuthOpenApi(openapiModule.service);

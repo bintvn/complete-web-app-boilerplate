@@ -1,8 +1,8 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState } from 'react';
 import {
   SidebarContext,
   type SidebarConfig,
-} from "../contexts/sidebar.context";
+} from '../contexts/sidebar.context';
 
 export function SidebarConfigProvider({
   children,
@@ -10,9 +10,9 @@ export function SidebarConfigProvider({
   children: React.ReactNode;
 }) {
   const [config, setConfig] = useState<SidebarConfig>({
-    variant: "inset",
-    collapsible: "offcanvas",
-    side: "left",
+    variant: 'inset',
+    collapsible: 'offcanvas',
+    side: 'left',
   });
 
   const updateConfig = useCallback((newConfig: Partial<SidebarConfig>) => {

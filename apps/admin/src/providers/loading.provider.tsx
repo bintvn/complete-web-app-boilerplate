@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { FullscreenLoader } from "@/components/fullscreen-loader";
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FullscreenLoader } from '@/components/fullscreen-loader';
 import {
   LoadingContext,
   type LoadingContextValue,
-} from "@/contexts/loading-context";
+} from '@/contexts/loading-context';
 
 export function LoadingProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
@@ -19,14 +19,14 @@ export function LoadingProvider({ children }: { children: React.ReactNode }) {
       isLoading,
       setLoading,
     }),
-    [isLoading, setLoading],
+    [isLoading, setLoading]
   );
 
   useEffect(() => {
     if (!isLoading) return;
 
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.body.style.overflow = 'hidden';
 
     return () => {
       document.body.style.overflow = previousOverflow;

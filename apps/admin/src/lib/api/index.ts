@@ -1,1 +1,1 @@
-export { apiRequest } from "./dashboard-api-request";
+export { apiRequest } from './dashboard-api-request';

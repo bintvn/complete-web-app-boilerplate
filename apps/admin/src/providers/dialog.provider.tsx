@@ -1,6 +1,6 @@
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DialogContext, type DialogData } from "@/contexts/dialog.context";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DialogContext, type DialogData } from '@/contexts/dialog.context';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 export const DialogProvider = ({ children }: { children: ReactNode }) => {
   const [dialogData, setDialogData] = useState<DialogData | null>(null);
@@ -20,15 +20,15 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
     (error: unknown, title?: string) => {
       if (error instanceof Error) {
         openDialog({
-          title: title ?? "Terjadi Kesalahan",
+          title: title ?? 'Terjadi Kesalahan',
           message: error.message,
           onCancel: () => {
             closeDialog();
           },
         });
-      } else if (typeof error === "string") {
+      } else if (typeof error === 'string') {
         openDialog({
-          title: title ?? "Terjadi Kesalahan",
+          title: title ?? 'Terjadi Kesalahan',
           message: error,
           onCancel: () => {
             closeDialog();
@@ -36,15 +36,15 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
         });
       } else {
         openDialog({
-          title: title ?? "Terjadi Kesalahan",
-          message: "Terjadi kesalahan",
+          title: title ?? 'Terjadi Kesalahan',
+          message: 'Terjadi kesalahan',
           onCancel: () => {
             closeDialog();
           },
         });
       }
     },
-    [openDialog, closeDialog],
+    [openDialog, closeDialog]
   );
 
   const value = useMemo(
@@ -55,7 +55,7 @@ export const DialogProvider = ({ children }: { children: ReactNode }) => {
       isOpen,
       handleError,
     }),
-    [openDialog, closeDialog, dialogData, isOpen, handleError],
+    [openDialog, closeDialog, dialogData, isOpen, handleError]
   );
 
   return (

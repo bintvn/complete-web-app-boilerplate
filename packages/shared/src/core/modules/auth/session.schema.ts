@@ -1,6 +1,6 @@
-import z from "zod";
-import { baseSchema } from "../../base.schema.js";
-import { userSchema, UserSchema } from "../user/user.schema.js";
+import z from 'zod';
+import { baseSchema } from '../../base.schema.js';
+import { userSchema, UserSchema } from '../user/user.schema.js';
 
 export const sessionBaseSchema = baseSchema
   .extend({
@@ -11,7 +11,7 @@ export const sessionBaseSchema = baseSchema
     userAgent: z.string().max(512).nullable(),
     ipAddress: z.string().max(45).nullable(),
   })
-  .openapi("SessionBase");
+  .openapi('SessionBase');
 
 export type SessionBaseSchema = z.infer<typeof sessionBaseSchema>;
 export type SessionSchema = SessionBaseSchema & {
@@ -24,4 +24,4 @@ export const sessionSchema: z.ZodType<SessionSchema> = sessionBaseSchema
       return userSchema.optional();
     },
   })
-  .openapi("Session");
+  .openapi('Session');

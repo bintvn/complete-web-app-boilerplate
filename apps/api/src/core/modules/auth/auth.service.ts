@@ -6,7 +6,12 @@ import {
 import jwt from 'jsonwebtoken';
 import type { JwtPayload, SignOptions } from 'jsonwebtoken';
 import { IsNull, Not, type EntityManager } from 'typeorm';
-import { AuthError, NotFoundError, TokenExpiredError } from '../../errors.js';
+import {
+  AuthError,
+  ForbiddenError,
+  NotFoundError,
+  TokenExpiredError,
+} from '../../errors.js';
 import type {
   AccessTokenPayload,
   RefreshTokenPayload,
@@ -33,6 +38,9 @@ import type {
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 
 const EMAIL_VERIFICATION_PURPOSE = 'verify_email';
+const EMAIL_CHANGE_PURPOSE = 'change_email';
+const PASSWORD_RESET_PURPOSE = 'password_reset';
+const PASSWORD_RESET_PROOF_PURPOSE = 'password_reset_proof';
 
 export class AuthService extends CoreBaseService {
   public readonly name = 'auth';
@@ -98,126 +106,152 @@ export class AuthService extends CoreBaseService {
     });
   }
 
+  /** Authenticates credentials and refuses to create a session for disabled accounts. */
   public async signin(input: SignInInput): Promise<AuthTokensSchema> {
     const normalizedEmail = this.normalizeEmail(input.email);
+    return this.userService.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(
+        this.userService.repository.target
+      );
+      const lockedUser = await repository.findOne({
+        where: { email: normalizedEmail },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const user =
+        lockedUser &&
+        (await repository.findOne({
+          where: {
+            id: lockedUser.id,
+          },
+          relations: {
+            roleUsers: {
+              role: true,
+            },
+          },
+        }));
 
-    const user = await this.userService.repository.findOne({
-      where: {
-        email: normalizedEmail,
-      },
-      relations: {
-        roleUsers: {
-          role: true,
-        },
-      },
+      if (!user)
+        throw new AuthError(
+          'Wrong email or password',
+          401,
+          'INVALID_CREDENTIALS'
+        );
+
+      if (!user.passwordHash)
+        throw new AuthError('Password not set', 401, 'INVALID_CREDENTIALS');
+
+      const isPasswordValid = await verifyPassword(
+        user.passwordHash,
+        input.password
+      );
+
+      if (!isPasswordValid) {
+        throw new AuthError(
+          'Wrong email or password',
+          401,
+          'INVALID_CREDENTIALS'
+        );
+      }
+
+      if (user.disabled) throw new ForbiddenError('account is disabled');
+
+      if (!user.isEmailVerified)
+        throw new AuthError('Email is not verified', 400, 'EMAIL_NOT_VERIFIED');
+
+      const authUser = {
+        id: user.id,
+        email: user.email,
+        roles: this.extractRoles(user),
+      };
+
+      return this.createSessionAndTokens(authUser, manager, input.metadata);
     });
-
-    if (!user)
-      throw new AuthError(
-        'Wrong email or password',
-        401,
-        'INVALID_CREDENTIALS'
-      );
-
-    if (!user.passwordHash)
-      throw new AuthError('Password not set', 401, 'INVALID_CREDENTIALS');
-
-    const isPasswordValid = await verifyPassword(
-      user.passwordHash,
-      input.password
-    );
-
-    if (!isPasswordValid) {
-      throw new AuthError(
-        'Wrong email or password',
-        401,
-        'INVALID_CREDENTIALS'
-      );
-    }
-
-    if (!user.isEmailVerified)
-      throw new AuthError('Email is not verified', 400, 'EMAIL_NOT_VERIFIED');
-
-    const authUser = {
-      id: user.id,
-      email: user.email,
-      roles: this.extractRoles(user),
-    };
-
-    return this.createSessionAndTokens(authUser, input.metadata);
   }
 
+  /** Rotates credentials for an active account and session. */
   public async refresh(
     refreshToken: string,
     metadata?: ClientMetadata
   ): Promise<AuthTokensSchema> {
     const payload = this.verifyRefreshToken(refreshToken);
 
-    const session = await this.sessionService.repository.findOne({
-      where: { id: payload.sid, user: { id: payload.sub } },
-    });
+    const result = await this.sessionService.repository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(
+          this.sessionService.repository.target
+        );
+        const session = await repository.findOne({
+          where: { id: payload.sid, user: { id: payload.sub } },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!session)
+          return {
+            error: new AuthError('Session not found', 401, 'SESSION_NOT_FOUND'),
+          };
+        if (session.revokedAt !== null) {
+          return {
+            error: new AuthError(
+              'Session has been ended or revoked',
+              401,
+              'SESSION_REVOKED'
+            ),
+          };
+        }
+        if (session.refreshTokenHash !== this.hashToken(refreshToken)) {
+          session.revokedAt = new Date();
+          await repository.save(session);
+          return {
+            error: new AuthError(
+              'Token reuse detected. Please sign in again.',
+              401,
+              'TOKEN_REUSE_DETECTED'
+            ),
+          };
+        }
+        if (session.expiresAt.getTime() <= Date.now()) {
+          session.revokedAt = new Date();
+          await repository.save(session);
+          return {
+            error: new AuthError(
+              'Refresh token telah kedaluwarsa',
+              401,
+              'TOKEN_EXPIRED'
+            ),
+          };
+        }
+        const user = await manager
+          .getRepository(this.userService.repository.target)
+          .findOne({
+            where: { id: payload.sub },
+            relations: { roleUsers: { role: true } },
+          });
+        if (!user)
+          return {
+            error: new AuthError('User not found', 401, 'USER_NOT_FOUND'),
+          };
+        if (user.disabled)
+          return { error: new ForbiddenError('account is disabled') };
 
-    if (!session)
-      throw new AuthError('Session not found', 401, 'SESSION_NOT_FOUND');
-
-    const incomingHash = this.hashToken(refreshToken);
-
-    if (
-      session.revokedAt !== null ||
-      session.refreshTokenHash !== incomingHash
-    ) {
-      await this.signoutAll(payload.sub);
-
-      throw new AuthError(
-        'Token reuse detected. Please sign in again.',
-        401,
-        'TOKEN_REUSE_DETECTED'
-      );
-    }
-
-    if (session.expiresAt.getTime() <= Date.now()) {
-      session.revokedAt = new Date();
-      await this.sessionService.repository.save(session);
-
-      throw new AuthError(
-        'Refresh token telah kedaluwarsa',
-        401,
-        'TOKEN_EXPIRED'
-      );
-    }
-
-    const user = await this.userService.repository.findOne({
-      where: { id: payload.sub },
-      relations: { roleUsers: true },
-    });
-
-    if (!user) throw new AuthError('User not found', 401, 'USER_NOT_FOUND');
-
-    const authUser = {
-      id: user.id,
-      email: user.email,
-      roles: this.extractRoles(user),
-    };
-
-    const tokens = this.generateTokenPair(authUser, session.id);
-    const now = new Date();
-
-    session.refreshTokenHash = this.hashToken(tokens.refreshToken);
-    session.expiresAt = new Date(
-      now.getTime() + this.config.auth.refreshExpiresInSeconds * 1000
+        const tokens = this.generateTokenPair(
+          { id: user.id, email: user.email, roles: this.extractRoles(user) },
+          session.id
+        );
+        const now = new Date();
+        session.refreshTokenHash = this.hashToken(tokens.refreshToken);
+        session.expiresAt = new Date(
+          now.getTime() + this.config.auth.refreshExpiresInSeconds * 1000
+        );
+        session.lastUsedAt = now;
+        if (metadata?.ipAddress !== undefined)
+          session.ipAddress = metadata.ipAddress;
+        if (metadata?.userAgent !== undefined)
+          session.userAgent = metadata.userAgent;
+        await repository.save(session);
+        return { tokens };
+      }
     );
-    session.lastUsedAt = now;
-
-    if (metadata?.ipAddress !== undefined) {
-      session.ipAddress = metadata.ipAddress;
-    }
-    if (metadata?.userAgent !== undefined) {
-      session.userAgent = metadata.userAgent;
-    }
-
-    await this.sessionService.repository.save(session);
-
-    return tokens;
+    if (result.error) throw result.error;
+    return result.tokens;
   }
 
   public verifyAccessToken(accessToken: string): AccessTokenPayload {
@@ -397,54 +431,265 @@ export class AuthService extends CoreBaseService {
     });
   }
 
+  /** Changes credentials and optionally revokes other sessions in one transaction. */
   public async changePassword(
     input: {
       userId: UserEntity['id'];
       currentSessionId: SessionEntity['id'];
     } & ChangePasswordInput
   ): Promise<void> {
-    const user = await this.userService.repository.findOne({
-      where: { id: input.userId },
-    });
-
-    if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
-
-    if (user.passwordHash) {
-      const isOldPasswordValid = await verifyPassword(
-        user.passwordHash,
-        input.oldPassword
+    await this.userService.repository.manager.transaction(async (manager) => {
+      const users = manager.getRepository(this.userService.repository.target);
+      const sessions = manager.getRepository(
+        this.sessionService.repository.target
       );
+      const user = await users.findOne({
+        where: { id: input.userId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-      if (!isOldPasswordValid)
+      if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
+
+      const session = await sessions.findOne({
+        where: { id: input.currentSessionId, user: { id: input.userId } },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !session ||
+        session.revokedAt ||
+        session.expiresAt.getTime() <= Date.now()
+      )
+        throw new AuthError(
+          'Session has been ended or revoked',
+          401,
+          'SESSION_REVOKED'
+        );
+
+      if (user.passwordHash) {
+        const isOldPasswordValid = await verifyPassword(
+          user.passwordHash,
+          input.oldPassword
+        );
+
+        if (!isOldPasswordValid)
+          throw new AuthError(
+            'Invalid old password',
+            403,
+            'INVALID_CREDENTIALS'
+          );
+      } else
         throw new AuthError('Invalid old password', 403, 'INVALID_CREDENTIALS');
-    }
 
-    user.passwordHash = await hashPassword(input.newPassword);
-    await this.userService.repository.save(user);
+      user.passwordHash = await hashPassword(input.newPassword);
+      await users.save(user);
 
-    if (input.revokeOtherSessions !== false)
-      await this.signoutAll(input.userId, input.currentSessionId);
+      if (input.revokeOtherSessions !== false)
+        await sessions.update(
+          {
+            user: { id: input.userId },
+            id: Not(input.currentSessionId),
+            revokedAt: IsNull(),
+          },
+          { revokedAt: new Date() }
+        );
+    });
   }
 
+  /** Requests verification of a new email while keeping the current email active. */
   public async changeEmail(
     input: { userId: UserEntity['id'] } & ChangeEmailInput
   ): Promise<void> {
-    const user = await this.userService.repository.findOne({
-      where: { id: input.userId },
+    const email = this.normalizeEmail(input.newEmail);
+    const delivery = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(
+          this.userService.repository.target
+        );
+        const user = await repository.findOne({
+          where: { id: input.userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
+        if (await repository.findOne({ where: { email } }))
+          throw new AuthError(
+            'Email already exists',
+            409,
+            'EMAIL_ALREADY_EXISTS'
+          );
+        const challenge = await this.verificationService.issue(
+          {
+            userId: user.id,
+            purpose: EMAIL_CHANGE_PURPOSE,
+            destination: email,
+          },
+          manager
+        );
+        return challenge ? { email, ...challenge } : null;
+      }
+    );
+    if (!delivery)
+      throw new AuthError(
+        'Please wait before requesting another code',
+        429,
+        'EMAIL_SEND_LIMITED'
+      );
+    if (!(await this.mailService.sendVerificationMail(delivery)))
+      throw new AuthError(
+        'Unable to send verification email',
+        503,
+        'EMAIL_DELIVERY_FAILED'
+      );
+  }
+
+  /** Applies a pending email change only after its code is consumed. */
+  public async verifyChangedEmail(
+    userId: UserEntity['id'],
+    newEmail: string,
+    code: string
+  ): Promise<void> {
+    const email = this.normalizeEmail(newEmail);
+    const verified = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(
+          this.userService.repository.target
+        );
+        const user = await repository.findOne({
+          where: { id: userId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!user) return false;
+        const consumed = await this.verificationService.consume(
+          { userId, purpose: EMAIL_CHANGE_PURPOSE, destination: email },
+          code,
+          manager
+        );
+        if (!consumed) return false;
+        if (await repository.findOne({ where: { email } }))
+          throw new AuthError(
+            'Email already exists',
+            409,
+            'EMAIL_ALREADY_EXISTS'
+          );
+        user.email = email;
+        user.isEmailVerified = true;
+        await repository.save(user);
+        return true;
+      }
+    );
+    if (!verified)
+      throw new AuthError(
+        'Invalid or expired email verification code',
+        400,
+        'EMAIL_VERIFICATION_INVALID'
+      );
+  }
+
+  /** Requests a reset code without revealing whether an account exists. */
+  public async requestPasswordReset(email: string): Promise<void> {
+    const delivery = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const user = await this.findResetUser(email, manager);
+        if (!user) return null;
+        const target = {
+          userId: user.id,
+          purpose: PASSWORD_RESET_PURPOSE,
+          destination: user.email,
+        };
+        const challenge = await this.verificationService.issue(target, manager);
+        if (!challenge) return null;
+        await this.verificationService.invalidate(
+          { ...target, purpose: PASSWORD_RESET_PROOF_PURPOSE },
+          manager
+        );
+        return { email: user.email, ...challenge };
+      }
+    );
+    if (delivery)
+      await this.mailService.sendVerificationMail({
+        ...delivery,
+        purpose: 'password-reset',
+      });
+  }
+
+  /** Exchanges a valid reset OTP for a short-lived single-use proof. */
+  public async verifyPasswordReset(
+    email: string,
+    code: string
+  ): Promise<string> {
+    const token = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const user = await this.findResetUser(email, manager);
+        if (!user) return null;
+        const target = {
+          userId: user.id,
+          purpose: PASSWORD_RESET_PURPOSE,
+          destination: user.email,
+        };
+        if (!(await this.verificationService.consume(target, code, manager)))
+          return null;
+        return this.verificationService.issueProof(
+          { ...target, purpose: PASSWORD_RESET_PROOF_PURPOSE },
+          manager
+        );
+      }
+    );
+    if (!token)
+      throw new AuthError(
+        'Invalid or expired reset code',
+        400,
+        'EMAIL_VERIFICATION_INVALID'
+      );
+    return token;
+  }
+
+  /** Changes the password and revokes all sessions atomically after proof validation. */
+  public async completePasswordReset(
+    email: string,
+    token: string,
+    newPassword: string
+  ): Promise<void> {
+    const passwordHash = await hashPassword(newPassword);
+    const completed = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const user = await this.findResetUser(email, manager);
+        if (!user) return false;
+        const target = {
+          userId: user.id,
+          purpose: PASSWORD_RESET_PROOF_PURPOSE,
+          destination: user.email,
+        };
+        if (!(await this.verificationService.consume(target, token, manager)))
+          return false;
+        await manager
+          .getRepository(this.userService.repository.target)
+          .update(user.id, { passwordHash });
+        await manager
+          .getRepository(this.sessionService.repository.target)
+          .update(
+            { user: { id: user.id }, revokedAt: IsNull() },
+            { revokedAt: new Date() }
+          );
+        return true;
+      }
+    );
+    if (!completed)
+      throw new AuthError(
+        'Invalid or expired reset token',
+        400,
+        'TOKEN_INVALID'
+      );
+  }
+
+  /** Locks an eligible user while processing a reset challenge. */
+  private findResetUser(email: string, manager: EntityManager) {
+    return manager.getRepository(this.userService.repository.target).findOne({
+      where: {
+        email: this.normalizeEmail(email),
+        disabled: false,
+        deletedAt: IsNull(),
+      },
+      lock: { mode: 'pessimistic_write' },
     });
-
-    if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
-
-    const isEmailExists = await this.userService.repository.findOne({
-      where: { email: input.newEmail },
-    });
-
-    if (isEmailExists)
-      throw new AuthError('Email already exists', 409, 'EMAIL_ALREADY_EXISTS');
-
-    user.email = input.newEmail;
-
-    await this.userService.repository.save(user);
   }
 
   public async verifyEmail(email: string, code: string): Promise<void> {
@@ -513,12 +758,15 @@ export class AuthService extends CoreBaseService {
     };
   }
 
+  /** Creates a session with application-generated UTC timestamps and issues its tokens. */
+  /** Creates session credentials within the transaction that authenticated the user. */
   private async createSessionAndTokens(
     user: {
       id: UserEntity['id'];
       email: UserEntity['email'];
       roles: RoleEntity['slug'][];
     },
+    manager: EntityManager,
     metadata?: ClientMetadata
   ): Promise<AuthTokensSchema> {
     const now = new Date();
@@ -526,14 +774,20 @@ export class AuthService extends CoreBaseService {
       now.getTime() + this.config.auth.refreshExpiresInSeconds * 1000
     );
 
-    const userData = await this.userService.repository.findOneBy({
-      id: user.id,
-    });
+    const userData = await manager
+      .getRepository(this.userService.repository.target)
+      .findOneBy({
+        id: user.id,
+      });
 
     if (!userData) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    const session = this.sessionService.repository.create({
+    const sessions = manager.getRepository(
+      this.sessionService.repository.target
+    );
+    const session = sessions.create({
       user: userData,
+      createdAt: now,
       refreshTokenHash: this.hashToken(randomUUID()),
       userAgent: metadata?.userAgent ?? null,
       ipAddress: metadata?.ipAddress ?? null,
@@ -542,11 +796,11 @@ export class AuthService extends CoreBaseService {
       revokedAt: null,
     });
 
-    const savedSession = await this.sessionService.repository.save(session);
+    const savedSession = await sessions.save(session);
     const tokens = this.generateTokenPair(user, savedSession.id);
 
     savedSession.refreshTokenHash = this.hashToken(tokens.refreshToken);
-    await this.sessionService.repository.save(savedSession);
+    await sessions.save(savedSession);
 
     return tokens;
   }
