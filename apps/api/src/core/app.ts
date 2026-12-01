@@ -6,7 +6,6 @@ import morgan from 'morgan';
 import createErrorHandler from './middlewares/error.middleware.js';
 import createMiddlewares from './middlewares/index.js';
 import type { AppConfig } from './types/app.types.js';
-import cookieParser from 'cookie-parser';
 import { type CoreContainer } from './bootstrap.js';
 import { type AppContainer } from '../bootstrap.js';
 
@@ -28,8 +27,6 @@ const createApp = (
   app.use(helmet());
   app.use(cors(appConfig.cors));
   app.use(compression());
-
-  if (appConfig.cookie.secret) app.use(cookieParser(appConfig.cookie.secret));
 
   app.use(
     morgan(

@@ -1,18 +1,11 @@
 import { appConfig } from './core/app-config.js';
 
-export default appConfig((config) => {
+export default appConfig(() => {
   return {
     appName: process.env.APP_NAME,
     server: {
       host: process.env.HOST,
       port: process.env.PORT ? parseInt(process.env.PORT, 10) : undefined,
-    },
-    cookie: {
-      name: process.env.COOKIE_AUTH_NAME,
-      secret: process.env.COOKIE_SECRET || config.cookie.secret,
-      expiresInSeconds: process.env.COOKIE_EXPIRES_IN_SECOND
-        ? parseInt(process.env.COOKIE_EXPIRES_IN_SECOND, 10)
-        : undefined,
     },
     auth: {
       accessSecret: process.env.JWT_ACCESS_SECRET,
@@ -42,6 +35,15 @@ export default appConfig((config) => {
       name: process.env.DB_NAME,
       username: process.env.DB_USERNAME,
       password: process.env.DB_PASSWORD,
+    },
+    redis: {
+      enable: process.env.REDIS_ENABLE === 'true',
+      host: process.env.REDIS_HOST,
+      port: process.env.REDIS_PORT
+        ? parseInt(process.env.REDIS_PORT, 10)
+        : undefined,
+      username: process.env.REDIS_USERNAME,
+      password: process.env.REDIS_PASSWORD,
     },
     smtp: {
       host: process.env.SMTP_HOST,

@@ -23,23 +23,6 @@ export interface AppConfig {
     port: number;
   };
   cors?: CorsOptions;
-  cookie: {
-    /**
-     * @type {string}
-     * @default auth_token
-     */
-    name: string;
-    /**
-     * @type {string}
-     * @default secret
-     */
-    secret: string;
-    /**
-     * @type {number}
-     * @default 604800 // 7 days
-     */
-    expiresInSeconds: number;
-  };
   auth: {
     /**
      * @type {string}
@@ -148,6 +131,34 @@ export interface AppConfig {
      * @default
      */
     password: string;
+  };
+  redis: {
+    /**
+     * Enable Redis Client Connection
+     * @type {boolean}
+     * @default false
+     * */
+    enable: boolean;
+    /**
+     * @type {string}
+     * @default localhost
+     */
+    host: string;
+    /**
+     * @type {number}
+     * @default 6379
+     */
+    port: number;
+    /**
+     * @type {string | undefined}
+     * @default default
+     */
+    username?: string | undefined;
+    /**
+     * @type {string | undefined}
+     * @default undefined
+     */
+    password?: string | undefined;
   };
   smtp: MailModuleOptions['smtp'];
 }

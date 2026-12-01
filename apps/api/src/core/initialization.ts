@@ -9,14 +9,18 @@ import createCoreContainer from './bootstrap.js';
 import createAppContainer from '../bootstrap.js';
 import createRouter from './router.js';
 import seeds from './seed.js';
+import createRedisClient from './redis.js';
 
 const dbMain = dataSource(appConfig);
+const redisClient = createRedisClient(appConfig.redis);
 
 export async function start() {
   let server: Server | undefined;
   let isShuttingDown = false;
 
   try {
+    await redisClient.connect();
+
     if (!dbMain.isInitialized) {
       console.log('Connecting to database...');
       await dbMain.initialize();
@@ -130,6 +134,10 @@ export async function start() {
 
     try {
       await closeHttpServer();
+
+      if (appConfig.redis.enable) {
+        redisClient.destroy();
+      }
 
       if (dbMain.isInitialized) {
         await dbMain.destroy();

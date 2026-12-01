@@ -10,11 +10,6 @@ const defaultConfig: AppConfig = {
     host: 'localhost',
     port: 3000,
   },
-  cookie: {
-    name: 'auth_token',
-    secret: 'secret',
-    expiresInSeconds: 604800,
-  },
   auth: {
     adminRoleSlug: 'admin',
     accessSecret: 'secret',
@@ -45,6 +40,13 @@ const defaultConfig: AppConfig = {
     name: 'main',
     username: 'root',
     password: '',
+  },
+  redis: {
+    enable: false,
+    host: 'localhost',
+    port: 6379,
+    username: 'default',
+    password: undefined,
   },
   smtp: {
     host: undefined,
