@@ -11,6 +11,7 @@ import {
 import { toResponse } from '../../response-serializer.js';
 import BaseController from '../../base.controller.js';
 import type z from 'zod';
+import { NotFoundError } from '../../errors.js';
 
 export default class AccessControlController extends BaseController {
   readonly name = 'access-control';
@@ -49,7 +50,9 @@ export default class AccessControlController extends BaseController {
     });
 
     if (!accessControl)
-      throw new Error(`${this.name} with ID ${request.params.id} not found`);
+      throw new NotFoundError(
+        `${this.name} with ID ${request.params.id} not found`
+      );
 
     response.json({
       data: toResponse(accessControlResponseSchema, accessControl),
