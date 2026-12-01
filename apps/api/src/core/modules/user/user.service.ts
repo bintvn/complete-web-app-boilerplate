@@ -28,6 +28,27 @@ export default class UserService extends BaseService<
     super(repository);
   }
 
+  getFull(id: string, entityManager?: EntityManager) {
+    entityManager = entityManager || this.manager;
+
+    return entityManager.transaction(async (entityManager) => {
+      const repository = entityManager.getRepository(this.repository.target);
+
+      return await repository.findOne({
+        where: {
+          id,
+        },
+        relations: {
+          roleUsers: {
+            role: true,
+          },
+          sessions: true,
+          posts: true,
+        },
+      });
+    });
+  }
+
   create(data: CreateUser, entityManager?: EntityManager) {
     entityManager = entityManager || this.manager;
 

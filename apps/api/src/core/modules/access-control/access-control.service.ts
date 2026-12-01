@@ -243,6 +243,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         }
 
         const permission = this.permissionForMethod(request.method);
+
         if (!permission || roleSlugs.length === 0) {
           next(
             new ForbiddenError(
@@ -264,6 +265,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           });
 
         const module = modules.length === 1 ? modules[0] : undefined;
+
         if (!module) {
           next(
             new ForbiddenError(

@@ -1261,9 +1261,11 @@ export class AuthService extends CoreBaseService {
   ): SessionInfo {
     return {
       id: session.id,
+      createdAt: session.createdAt.toJSON(),
+      disabled: session.disabled,
+      revokedAt: session.revokedAt ? session.revokedAt.toJSON() : null,
       userAgent: session.userAgent,
       ipAddress: session.ipAddress,
-      createdAt: session.createdAt.toJSON(),
       lastUsedAt: session.lastUsedAt ? session.lastUsedAt.toJSON() : null,
       expiresAt: session.expiresAt.toJSON(),
       isCurrent:

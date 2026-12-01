@@ -78,6 +78,12 @@ export default class OpenapiService extends CoreBaseService {
 
       for (const route of module.router.routes) {
         if (route.documented === false) continue;
+
+        route.routeConfig.path = route.routeConfig.path.replace(
+          /:([a-zA-Z0-9_-]+)/g,
+          '{$1}'
+        );
+
         this.registryInstance.registerPath(route.routeConfig);
       }
     }

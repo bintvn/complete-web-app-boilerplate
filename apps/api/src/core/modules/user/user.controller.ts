@@ -23,20 +23,17 @@ export default class UserController extends BaseController<UserService> {
     return async (_request: Request, response: Response) => {
       const users = await this.service.getAll();
 
-      response.json({
-        data: users.map((user) => toResponse(schema.response, user)),
-      });
+      response.json(toResponse(schema.response, users));
     };
   };
 
   get = (schema: { response: z.ZodType<UserSchema> }) => {
     return async (request: Request<{ id: string }>, response: Response) => {
-      const user = await this.service.get(request.params.id);
+      const id = this.parsePatchId(request.params.id);
+      const user = await this.service.getFull(id);
 
       if (!user)
-        throw new NotFoundError(
-          `${this.name} with ID ${request.params.id} not found`
-        );
+        throw new NotFoundError(`${this.name} with ID ${id} not found`);
 
       response.json(toResponse(schema.response, user));
     };

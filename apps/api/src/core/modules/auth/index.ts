@@ -9,8 +9,6 @@ import BaseModule from '../../base.module.js';
 import Router from '../../route.js';
 import {
   authMessageResponseSchema,
-  authSessionResponseSchema,
-  authSessionsResponseSchema,
   authSuccessSchema,
   authTokenResponseSchema,
   authTokensSchema,
@@ -23,6 +21,7 @@ import {
   requestPasswordResetSchema,
   resendEmailVerificationSchema,
   sessionBaseSchema,
+  sessionInfoSchema,
   sessionSchema,
   signInSchema,
   verifyChangedEmailSchema,
@@ -51,8 +50,6 @@ export default class AuthModule extends BaseModule {
   public readonly router: Router;
   public readonly schema = {
     authMessageResponseSchema,
-    authSessionResponseSchema,
-    authSessionsResponseSchema,
     authSuccessSchema,
     authTokensSchema,
     changeEmailSchema,
@@ -70,6 +67,7 @@ export default class AuthModule extends BaseModule {
     verifyPasswordResetSchema,
     passwordResetTokenResponseSchema,
     authTokenResponseSchema,
+    sessionInfoSchema,
   };
   public readonly entities = {
     SessionEntity: SessionEntity,
@@ -387,7 +385,9 @@ export default class AuthModule extends BaseModule {
     this.router.register({
       path: '/session',
       method: 'get',
-      handler: this.controller.session({ response: this.schema.sessionSchema }),
+      handler: this.controller.session({
+        response: this.schema.sessionInfoSchema,
+      }),
       summary: 'Get the current session',
       operationId: `auth:session`,
       responses: {
@@ -395,7 +395,7 @@ export default class AuthModule extends BaseModule {
           description: `Current session.`,
           content: {
             'application/json': {
-              schema: this.schema.sessionSchema,
+              schema: this.schema.sessionInfoSchema,
             },
           },
         },
@@ -408,7 +408,7 @@ export default class AuthModule extends BaseModule {
       path: '/sessions',
       method: 'get',
       handler: this.controller.sessions({
-        response: z.array(this.schema.sessionBaseSchema),
+        response: z.array(this.schema.sessionInfoSchema),
       }),
       summary: 'List active sessions',
       operationId: `auth:list:sessions`,
@@ -417,7 +417,7 @@ export default class AuthModule extends BaseModule {
           description: `Active sessions.`,
           content: {
             'application/json': {
-              schema: this.schema.authSessionsResponseSchema,
+              schema: this.schema.sessionInfoSchema,
             },
           },
         },

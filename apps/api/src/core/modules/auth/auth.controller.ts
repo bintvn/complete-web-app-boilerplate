@@ -10,8 +10,6 @@ import {
   type RegisterInput,
   type AuthSuccess,
   type AuthTokensSchema,
-  type AuthSession,
-  type SessionBaseSchema,
   type AuthMessageResponse,
   type ChangePasswordInput,
   type ChangeEmailInput,
@@ -22,6 +20,7 @@ import {
   type CompletePasswordResetInput,
   type VerifyEmailInput,
   type ResendEmailVerificationInput,
+  type SessionInfo,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import BaseController from '../../base.controller.js';
 import type z from 'zod';
@@ -93,31 +92,21 @@ export class AuthController extends BaseController {
     };
   };
 
-  public session = (schema: { response: z.ZodType<AuthSession> }) => {
+  public session = (schema: { response: z.ZodType<SessionInfo> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       const data = await this.authService.getSession(auth.sub, auth.sid);
 
-      res.status(200).json(
-        toResponse(schema.response, {
-          success: true,
-          data,
-        })
-      );
+      res.status(200).json(toResponse(schema.response, data));
     };
   };
 
-  public sessions = (schema: { response: z.ZodType<SessionBaseSchema[]> }) => {
+  public sessions = (schema: { response: z.ZodType<SessionInfo[]> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       const data = await this.authService.getActiveSessions(auth.sub, auth.sid);
 
-      res.status(200).json(
-        toResponse(schema.response, {
-          success: true,
-          data,
-        })
-      );
+      res.status(200).json(toResponse(schema.response, data));
     };
   };
 

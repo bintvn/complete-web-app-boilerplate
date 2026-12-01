@@ -82,7 +82,7 @@ export async function start() {
 
   async function handleStartupFailure(error: unknown) {
     let errorMessage: string;
-    console.log('error', error);
+
     if (error instanceof Error) {
       errorMessage = error.message;
     } else {
