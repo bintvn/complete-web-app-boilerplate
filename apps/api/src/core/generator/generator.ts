@@ -311,6 +311,7 @@ import { ${baseServiceImport} } from '../../core/base.service.js';
 
 export default class ${service} extends ${baseServiceAlias ?? 'BaseService'}<${entity}, Repository<${entity}>> {
   readonly name = '${name}';
+
   constructor(readonly repository: Repository<${entity}>) {
     super(repository);
   }
@@ -327,6 +328,7 @@ import type ${service} from './${name}.service.js';
 
 export default class ${controller} extends ControllerBase<${service}> {
   readonly name = '${name}';
+
   constructor(protected readonly service: ${service}) { super(service); }
 
   getAll = (schema: { response: z.ZodType<${pascalName}BaseSchema> }) => async (_request: Request, response: Response) => {
