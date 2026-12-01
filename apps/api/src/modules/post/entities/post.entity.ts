@@ -7,8 +7,8 @@ import {
   OneToMany,
   type Relation,
 } from 'typeorm';
-import { CategoryPostEntity } from '../../category/entities/category-post.entity.js';
-import { UserEntity } from '../../../core/modules/user/entities/user.entity.js';
+import { CategoryPostEntity } from '../../category/entities/index.js';
+import { UserEntity } from '../../../core/modules/user/entities/index.js';
 import { BaseEntity } from '../../../core/base.entity.js';
 
 @Entity('post')

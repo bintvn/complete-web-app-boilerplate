@@ -30,15 +30,15 @@ import {
   verifyPasswordResetSchema,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import z from 'zod';
-import { userBaseSchema } from '@complete-web-app-boilerplate/shared/core/modules/user';
-import { SessionEntity } from './entities/session.entity.js';
+import type UserModule from '../user/index.js';
+import { SessionEntity, VerificationEntity } from './entities/index.js';
 import type { DataSource } from 'typeorm';
-import { VerificationEntity } from './entities/verification.entity.js';
 
 export interface AuthModuleOptions extends BaseModuleOptions {
   config: AppConfig['auth'];
   mailService: MailService;
   userService: UserService;
+  userSchema: UserModule['schema'];
   roleService: RoleService;
   dataSource: DataSource;
 }
@@ -70,7 +70,6 @@ export default class AuthModule extends BaseModule {
     verifyPasswordResetSchema,
     passwordResetTokenResponseSchema,
     authTokenResponseSchema,
-    userBaseSchema,
   };
   public readonly entities = {
     SessionEntity: SessionEntity,
@@ -366,7 +365,9 @@ export default class AuthModule extends BaseModule {
     this.router.register({
       path: '/me',
       method: 'get',
-      handler: this.controller.me({ response: userBaseSchema }),
+      handler: this.controller.me({
+        response: options.userSchema.userBaseSchema,
+      }),
       summary: 'Get the current user',
       operationId: `auth:me`,
       responses: {
@@ -374,7 +375,7 @@ export default class AuthModule extends BaseModule {
           description: `Current user.`,
           content: {
             'application/json': {
-              schema: this.schema.userBaseSchema,
+              schema: options.userSchema.userBaseSchema,
             },
           },
         },

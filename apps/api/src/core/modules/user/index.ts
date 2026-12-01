@@ -44,7 +44,7 @@ export default class UserModule extends BaseModule<
     super(options);
     this.routePath = options.routePath;
     this.service = new UserService(
-      options.dataSource.getRepository(UserEntity),
+      options.dataSource.getRepository(this.entities.UserEntity),
       {
         roleService: options.roleService,
       }

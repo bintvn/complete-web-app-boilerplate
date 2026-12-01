@@ -6,7 +6,7 @@ import {
   Unique,
   type Relation,
 } from 'typeorm';
-import { RoleEntity } from '../../role/entities/role.entity.js';
+import { RoleEntity } from '../../role/entities/index.js';
 import { ModuleEntity } from './module.entity.js';
 import { BaseEntity } from '../../../base.entity.js';
 

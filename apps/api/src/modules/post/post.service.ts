@@ -1,5 +1,5 @@
 import type { Repository } from 'typeorm';
-import type { PostEntity } from './entities/post.entity.js';
+import type { PostEntity } from './entities/index.js';
 import { BaseService } from '../../core/base.service.js';
 import type { UpdatePostInput } from '@complete-web-app-boilerplate/shared/modules/post';
 

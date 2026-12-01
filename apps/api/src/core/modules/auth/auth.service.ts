@@ -32,13 +32,13 @@ import type {
   BearerAuthLocals,
   RefreshTokenPayload,
 } from '../../types/auth.types.js';
+import { CoreBaseService } from '../../core-base.service.js';
 import type UserService from '../user/user.service.js';
 import type RoleService from '../role/role.service.js';
-import type { RoleEntity } from '../role/entities/role.entity.js';
+import type { RoleEntity } from '../role/entities/index.js';
 import type MailService from '../mail/mail.service.js';
-import type { UserEntity } from '../user/entities/user.entity.js';
-import type { SessionEntity } from './entities/session.entity.js';
-import { CoreBaseService } from '../../core-base.service.js';
+import type { UserEntity } from '../user/entities/index.js';
+import type { SessionEntity } from './entities/index.js';
 import type { AppConfig } from '../../types/app.types.js';
 import type {
   AuthTokensSchema,

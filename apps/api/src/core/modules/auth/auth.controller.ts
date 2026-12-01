@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import type { AuthService } from './auth.service.js';
-import type { SessionEntity } from './entities/session.entity.js';
+import type { SessionEntity } from './entities/index.js';
 import { AuthError } from '../../errors.js';
 import { toResponse } from '../../response-serializer.js';
 import {

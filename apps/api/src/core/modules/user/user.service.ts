@@ -6,7 +6,7 @@ import {
 } from '@complete-web-app-boilerplate/shared/core/modules/user';
 import { BaseService } from '../../../core/base.service.js';
 import passwordUtil from '../../utils/password.util.js';
-import { RoleEntity } from '../role/entities/role.entity.js';
+import type { RoleEntity } from '../role/entities/index.js';
 import { AppError, NotFoundError } from '../../../core/errors.js';
 import type { RoleUserEntity } from '../role/entities/role-user.entity.js';
 import type RoleService from '../role/role.service.js';

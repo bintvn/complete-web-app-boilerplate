@@ -42,8 +42,9 @@ class AccessControlModule extends BaseModule {
     super(options);
 
     this.routePath = options.routePath ?? '/role';
-    this.accessControlRepository =
-      this.options.dataSource.getRepository(AccessControlEntity);
+    this.accessControlRepository = this.options.dataSource.getRepository(
+      this.entities.AccessControlEntity
+    );
 
     this.service = new AccessControlService(
       this.accessControlRepository,
@@ -52,6 +53,7 @@ class AccessControlModule extends BaseModule {
       },
       {
         roleService: this.options.roleService,
+        moduleEntity: this.entities.ModuleEntity,
       }
     );
     this.controller = new AccessControlController(this.service);

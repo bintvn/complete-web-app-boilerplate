@@ -4,7 +4,7 @@ import type { Server } from 'node:http';
 import { InternalServerError } from './errors.js';
 import createApp from './app.js';
 import appConfig from '../config.js';
-import { dbMain as dataSource } from './index.js';
+import { dbMain as dataSource, registerModuleEntities } from './index.js';
 import createCoreContainer from './bootstrap.js';
 import createAppContainer from '../bootstrap.js';
 import createRouter from './router.js';
@@ -19,6 +19,10 @@ export async function start() {
   let isShuttingDown = false;
 
   try {
+    const coreContainer = createCoreContainer(appConfig, dbMain);
+    const appContainer = createAppContainer(appConfig, dbMain);
+    registerModuleEntities(dbMain, coreContainer, appContainer);
+
     await redisClient.connect();
 
     if (!dbMain.isInitialized) {
@@ -32,9 +36,6 @@ export async function start() {
         console.log('Database synchronized');
       }
     }
-
-    const coreContainer = createCoreContainer(appConfig, dbMain);
-    const appContainer = createAppContainer(appConfig, dbMain);
 
     const { app, container } = createApp(
       appConfig,

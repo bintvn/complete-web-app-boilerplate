@@ -1,6 +1,6 @@
 import { BaseService } from '../../base.service.js';
 import { EntityManager, In, IsNull, type Repository } from 'typeorm';
-import { ModuleEntity, type AccessControlEntity } from './entities/index.js';
+import type { ModuleEntity, AccessControlEntity } from './entities/index.js';
 import type RoleService from '../role/role.service.js';
 import type { MainContainer } from '../../types/app.types.js';
 import type { Response, NextFunction } from 'express';
@@ -21,6 +21,7 @@ export type AccessControlOptions = {
 
 export type AccessControlServiceDependencies = {
   roleService: RoleService;
+  moduleEntity: typeof ModuleEntity;
 };
 
 export default class AccessControlService extends BaseService<AccessControlEntity> {
@@ -75,7 +76,9 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       const accessControlRepository = manager.getRepository(
         this.repository.target
       );
-      const moduleRepository = manager.getRepository(ModuleEntity);
+      const moduleRepository = manager.getRepository(
+        this.dependencies.moduleEntity
+      );
       const [accessControls, roles, modules] = await Promise.all([
         accessControlRepository.find({
           relations: {
@@ -153,7 +156,9 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         throw new Error('Duplicate module code in registered routes');
       }
 
-      const moduleRepository = manager.getRepository(ModuleEntity);
+      const moduleRepository = manager.getRepository(
+        this.dependencies.moduleEntity
+      );
       const existingModules = await moduleRepository.find({
         withDeleted: true,
       });
@@ -249,7 +254,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         }
 
         const modules = await this.repository.manager
-          .getRepository(ModuleEntity)
+          .getRepository(this.dependencies.moduleEntity)
           .find({
             where: {
               code: route.moduleCode,

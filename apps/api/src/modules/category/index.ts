@@ -25,6 +25,7 @@ export default class CategoryModule extends BaseModule {
   public readonly router: Router;
   public readonly entities = {
     CategoryEntity,
+    CategoryPostEntity,
   };
   public readonly schema = {
     categoryBaseSchema,
@@ -38,8 +39,8 @@ export default class CategoryModule extends BaseModule {
 
     this.routePath = options.routePath;
     this.service = new CategoryService(
-      options.dataSource.getRepository(CategoryEntity),
-      options.dataSource.getRepository(CategoryPostEntity)
+      options.dataSource.getRepository(this.entities.CategoryEntity),
+      options.dataSource.getRepository(this.entities.CategoryPostEntity)
     );
     this.controller = new CategoryController(this.service);
     this.router = new Router({

@@ -117,7 +117,7 @@ export type Update${pascalName}Input = z.infer<typeof update${pascalName}Schema>
 `;
 
   const moduleIndex = `import type { DataSource } from 'typeorm';
-import { ${pascalName}Entity } from './entities/${name}.entity.js';
+import { ${pascalName}Entity } from './entities/index.js';
 import ${pascalName}Service from './${name}.service.js';
 import ${pascalName}Controller from './${name}.controller.js';
 import ModuleBase, { type BaseModuleOptions as _GeneratorModuleOptions } from '../../core/base.module.js';
@@ -295,6 +295,7 @@ export default class ${pascalName}Module extends ModuleBase<
 
   const apiFiles = {
     'index.ts': moduleIndex,
+    'entities/index.ts': `export { ${entity} } from './${name}.entity.js';\n`,
     [`entities/${name}.entity.ts`]: `import { Column, Entity } from 'typeorm';
 import { BaseEntity as EntityBase } from '../../../core/base.entity.js';
 
@@ -305,7 +306,7 @@ export class ${entity} extends EntityBase {
 }
 `,
     [`${name}.service.ts`]: `import type { Repository } from 'typeorm';
-import type { ${entity} } from './entities/${name}.entity.js';
+import type { ${entity} } from './entities/index.js';
 import { ${baseServiceImport} } from '../../core/base.service.js';
 
 export default class ${service} extends ${baseServiceAlias ?? 'BaseService'}<${entity}, Repository<${entity}>> {

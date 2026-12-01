@@ -45,7 +45,9 @@ export class RoleModule extends BaseModule<
     super(options);
 
     this.routePath = options.routePath ?? '/role';
-    this.roleRepository = options.dataSource.getRepository(RoleEntity);
+    this.roleRepository = options.dataSource.getRepository(
+      this.entities.RoleEntity
+    );
 
     this.service = new RoleService(this.roleRepository, this.entities);
     this.controller = new RoleController(this.service);

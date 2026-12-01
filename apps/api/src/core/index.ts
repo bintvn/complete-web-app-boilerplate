@@ -1,10 +1,6 @@
 import { DataSource } from 'typeorm';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import type { BaseEntity } from './base.entity.js';
 import type { AppConfig } from './types/app.types.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const dbMain = (config: AppConfig) => {
   return new DataSource({
@@ -14,14 +10,35 @@ const dbMain = (config: AppConfig) => {
     username: config.database.username,
     password: config.database.password,
     database: config.database.name,
-    entities: [
-      path.join(__dirname, 'modules', '**', '*.entity{.ts,.js}'),
-      path.join(__dirname, '..', 'modules', '**', '*.entity{.ts,.js}'),
-    ],
+    entities: [],
     logging: false,
     synchronize: false,
     timezone: 'Z',
   });
 };
 
-export { dbMain };
+const registerModuleEntities = (
+  dataSource: DataSource,
+  ...containers: Record<
+    string,
+    {
+      readonly name: string;
+      readonly entities?: Record<string, typeof BaseEntity>;
+    }
+  >[]
+) => {
+  if (dataSource.isInitialized)
+    throw new Error(
+      'Entities must be registered before DataSource initialization'
+    );
+  const entities = containers.flatMap((container) =>
+    Object.values(container).flatMap((module) =>
+      Object.values(module.entities ?? {})
+    )
+  );
+  if (new Set(entities).size !== entities.length)
+    throw new Error('An entity is registered by more than one module');
+  dataSource.setOptions({ entities });
+};
+
+export { dbMain, registerModuleEntities };
