@@ -77,6 +77,7 @@ export default class OpenapiService extends CoreBaseService {
       if (!module.schema) continue;
 
       for (const route of module.router.routes) {
+        if (route.documented === false) continue;
         this.registryInstance.registerPath(route.routeConfig);
       }
     }

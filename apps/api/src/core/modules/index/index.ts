@@ -63,6 +63,7 @@ export default class IndexModule extends BaseModule {
     this.router.register({
       path: '/openapi.json',
       method: 'get',
+      documented: false,
       handler: this.controller.openApi(
         {
           response: this.schema.openApiDocumentSchema,

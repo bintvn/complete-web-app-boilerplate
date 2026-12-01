@@ -23,6 +23,7 @@ export type Route<P = DefaultParams> = {
   handler: RouteHandler<P>;
   routeConfig: RouteConfig;
   protected?: boolean;
+  documented?: boolean;
   summary: string;
   description?: string;
   operationId: string;

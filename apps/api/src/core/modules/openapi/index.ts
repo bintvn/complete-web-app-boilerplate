@@ -4,7 +4,6 @@ import createOpenapiRouter from './openapi.routes.js';
 import OpenapiService from './openapi.service.js';
 import packageJson from '../../../../package.json' with { type: 'json' };
 import type { AppConfig } from '../../types/app.types.js';
-import { registerOpenApiDocument } from './openapi.openapi.js';
 
 export interface OpenapiModuleOptions extends BaseModuleOptions {
   appConfig: AppConfig;
@@ -26,7 +25,6 @@ export class OpenapiModule extends BaseModule<OpenapiModuleOptions> {
       servers: [{ url: '/' }],
     });
     this.router = createOpenapiRouter(appConfig, this.routePath);
-    registerOpenApiDocument(this.service);
   }
 }
 
