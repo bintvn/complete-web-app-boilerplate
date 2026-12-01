@@ -10,7 +10,7 @@ import type {
 import type { ReferenceObject } from '@asteasolutions/zod-to-openapi/dist/types.js';
 import { apiErrorSchema } from '@complete-web-app-boilerplate/shared/core/modules/openapi';
 import { patchIdSchema } from '@complete-web-app-boilerplate/shared/core/validation';
-import type { Request, Response, NextFunction } from 'express';
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import z from 'zod';
 import type { AuthenticatedRequest } from './types/auth.types.js';
 
@@ -65,6 +65,10 @@ type RegisterDocsOptions = {
 
 export default class Router {
   public readonly routes: Route<never>[] = [];
+  public readonly entries: (
+    | { type: 'route'; route: Route<never> }
+    | { type: 'middleware'; path: string; handler: RequestHandler }
+  )[] = [];
 
   constructor(public readonly options: RouterOptions) {}
 
@@ -93,13 +97,25 @@ export default class Router {
     };
 
     this.routes.push(newRoute);
+    this.entries.push({ type: 'route', route: newRoute });
+  }
+
+  public use<P>(path: string, handler: RequestHandler<P>) {
+    this.entries.push({
+      type: 'middleware',
+      path,
+      handler: handler as unknown as RequestHandler,
+    });
   }
 
   public delete(path: string) {
-    this.routes.splice(
-      this.routes.findIndex((route) => route.path === path),
-      1
+    const index = this.routes.findIndex((route) => route.path === path);
+    if (index === -1) return;
+    const [route] = this.routes.splice(index, 1);
+    const entryIndex = this.entries.findIndex(
+      (entry) => entry.type === 'route' && entry.route === route
     );
+    if (entryIndex !== -1) this.entries.splice(entryIndex, 1);
   }
 
   public registerDocs(

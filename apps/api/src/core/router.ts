@@ -2,7 +2,7 @@ import { Router as ExpressRouter } from 'express';
 import { type CoreContainer } from './bootstrap.js';
 import notFoundRoute from './routes/not-found.route.js';
 import type { AppContainer } from '../bootstrap.js';
-import Router from './route.js';
+import type Router from './route.js';
 
 const normalizePath = (path: string) =>
   `/${path.split('/').filter(Boolean).join('/')}`;
@@ -16,25 +16,35 @@ const createRouter = (
   const mountedNames = new Set<string>();
   const authMiddleware = coreContainer.authModule.service.middleware;
   const accessControl = coreContainer.accessControlModule.service;
+  const modules = [
+    ...Object.values(coreContainer),
+    ...Object.values(appContainer),
+  ];
+
+  coreContainer.openapiModule.service.register(modules);
 
   const mountRoutes = (module: {
     name: string;
     routePath?: string;
-    router?: Router | ReturnType<typeof ExpressRouter>;
+    router?: Router;
   }) => {
     if (!module.routePath || !module.router) return;
 
     const routePath = normalizePath(module.routePath);
+    const moduleRouter = ExpressRouter();
 
-    if (module.router instanceof Router) {
-      for (const route of module.router.routes) {
-        const path = normalizePath(`${routePath}/${route.path}`).replace(
+    for (const entry of module.router.entries) {
+      if (entry.type === 'middleware') {
+        moduleRouter.use(normalizePath(entry.path), entry.handler);
+      } else {
+        const { route } = entry;
+        const path = normalizePath(route.path).replace(
           /\{([A-Za-z_][A-Za-z0-9_]*)\}/g,
           ':$1'
         );
 
         if (route.protected) {
-          router[route.method](
+          moduleRouter[route.method](
             path,
             authMiddleware,
             accessControl.middleware({
@@ -44,12 +54,12 @@ const createRouter = (
             route.handler
           );
         } else {
-          router[route.method](path, route.handler);
+          moduleRouter[route.method](path, route.handler);
         }
       }
-    } else {
-      router.use(routePath, module.router);
     }
+
+    router.use(routePath, moduleRouter);
   };
 
   for (const module of Object.values(coreContainer)) {

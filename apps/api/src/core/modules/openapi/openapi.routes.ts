@@ -1,11 +1,14 @@
 import express from 'express';
-import { Router } from 'express';
+import Router from '../../route.js';
 import { Scalar } from '@scalar/express-api-reference';
 import type { AppConfig } from '../../types/app.types.js';
 import path from 'node:path';
 
-export default function createOpenapiRouter(appConfig: AppConfig) {
-  const router = Router();
+export default function createOpenapiRouter(
+  appConfig: AppConfig,
+  routePath: string
+) {
+  const router = new Router({ name: 'openapi', routePath });
 
   router.use(
     '/assets',
@@ -16,7 +19,7 @@ export default function createOpenapiRouter(appConfig: AppConfig) {
       )
     )
   );
-  router.use((_req, res, next) => {
+  router.use('/', (_req, res, next) => {
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self';"
@@ -33,7 +36,7 @@ export default function createOpenapiRouter(appConfig: AppConfig) {
         description: `${appConfig.appName} API Reference and Documentation`,
       },
       url: '/openapi.json',
-      cdn: '/docs/assets/standalone.js',
+      cdn: `${routePath.replace(/\/$/, '')}/assets/standalone.js`,
       showDeveloperTools: 'localhost',
       withDefaultFonts: false,
     })
