@@ -14,6 +14,7 @@ const createAppContainer = (_config: AppConfig, dataSource: DataSource) => {
     dataSource,
     routePath: '/posts',
   });
+
   return {
     postModule,
     categoryModule,

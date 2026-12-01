@@ -3,7 +3,6 @@ import {
   mkdir,
   open,
   readFile,
-  rename,
   rm,
   rmdir,
   writeFile,
@@ -98,106 +97,210 @@ export const generateModule = async (name: string): Promise<string> => {
   );
 
   const sharedSchema = `import { z } from 'zod';
-import { baseSchema } from "../../core/base.schema.js";
+import { baseSchema as _generatorBaseSchema } from '../../core/base.schema.js';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 
 extendZodWithOpenApi(z);
 
-export const ${camelName}BaseSchema = baseSchema
-  .extend({
-    id: z.uuid(),
-    name: z.string(),
-  }).openapi('${pascalName}Base');
+export const ${camelName}BaseSchema = _generatorBaseSchema.extend({
+  name: z.string(),
+}).openapi('${pascalName}Base');
+export type ${pascalName}BaseSchema = z.infer<typeof ${camelName}BaseSchema>;
+export const ${camelName}Schema = ${camelName}BaseSchema.extend({}).openapi('${pascalName}');
+export type ${pascalName}Schema = z.infer<typeof ${camelName}Schema>;
 export const create${pascalName}Schema = z.strictObject({
   name: z.string().trim().min(1).max(255),
 });
 export const update${pascalName}Schema = create${pascalName}Schema.partial();
-export type Create${pascalName} = z.infer<typeof create${pascalName}Schema>;
-export type Update${pascalName} = z.infer<typeof update${pascalName}Schema>;
-export type ${pascalName}Base = z.infer<typeof ${camelName}BaseSchema>;
+export type Create${pascalName}Input = z.infer<typeof create${pascalName}Schema>;
+export type Update${pascalName}Input = z.infer<typeof update${pascalName}Schema>;
 `;
 
-  const legacyIndex = `import type { DataSource } from 'typeorm';
-import { ${entity} } from './entities/${name}.entity.js';
-import ${service} from './${name}.service.js';
-import ${controller} from './${name}.controller.js';
-import create${pascalName}Router from './${name}.routes.js';
-import type { Module } from '../../core/types/module.types.js';
-import type { Router } from 'express';
-import type { AuthMiddleware } from '../../core/middlewares/auth.middleware.js';
+  const moduleIndex = `import type { DataSource } from 'typeorm';
+import { ${pascalName}Entity } from './entities/${name}.entity.js';
+import ${pascalName}Service from './${name}.service.js';
+import ${pascalName}Controller from './${name}.controller.js';
+import ModuleBase, { type BaseModuleOptions as _GeneratorModuleOptions } from '../../core/base.module.js';
+import ModuleRouter from '../../core/route.js';
+import z from 'zod';
+import {
+  create${pascalName}Schema,
+  ${camelName}BaseSchema,
+  ${camelName}Schema,
+  update${pascalName}Schema,
+} from '@complete-web-app-boilerplate/shared/modules/${name}';
 
-export interface ${pascalName}Module extends Module {
-  service: ${service};
-  controller: ${controller};
-  router: Router;
+export interface ${pascalName}ModuleOptions extends _GeneratorModuleOptions {
+  routePath: string;
+  dataSource: DataSource;
 }
-
-const create${pascalName}Module = (
-  dataSource: DataSource,
-  authMiddleware: AuthMiddleware,
-): ${pascalName}Module => {
-  const service = new ${service}(dataSource.getRepository(${entity}));
-  const controller = new ${controller}(service);
-  const router = create${pascalName}Router(controller, authMiddleware);
-
-  return {
-    name: '${name}',
-    entities: [${entity}],
-    service,
-    controller,
-    router,
-    routePath: '${routePath}',
+export default class ${pascalName}Module extends ModuleBase<
+  ${pascalName}ModuleOptions,
+  ${pascalName}Entity,
+  ${pascalName}Service,
+  ${pascalName}Controller
+> {
+  public readonly name = '${name}';
+  public readonly routePath: string;
+  public readonly service: ${pascalName}Service;
+  public readonly controller: ${pascalName}Controller;
+  public readonly router: ModuleRouter;
+  public readonly entities = {
+    ${pascalName}Entity,
   };
-};
+  public readonly schema = {
+    ${camelName}BaseSchema,
+    ${camelName}Schema,
+    create${pascalName}Schema,
+    update${pascalName}Schema,
+  };
 
-export default create${pascalName}Module;
+  constructor(options: ${pascalName}ModuleOptions) {
+    super(options);
+
+    this.routePath = options.routePath;
+    this.service = new ${pascalName}Service(
+      options.dataSource.getRepository(this.entities.${pascalName}Entity)
+    );
+    this.controller = new ${pascalName}Controller(this.service);
+    this.router = new ModuleRouter({
+      name: this.name,
+      routePath: options.routePath,
+    });
+
+    const id = z.object({ id: z.string() });
+
+    this.router.register({
+      path: '/',
+      method: 'get',
+      handler: this.controller.getAll({
+        response: this.schema.${camelName}BaseSchema,
+      }),
+      summary: \`Get all \${this.name}s.\`,
+      operationId: \`list:\${this.name}\`,
+      responses: {
+        200: {
+          description: \`Get all \${this.name}s.\`,
+          content: {
+            'application/json': {
+              schema: z.array(this.schema.${camelName}BaseSchema),
+            },
+          },
+        },
+        ...this.router.commonErrors,
+      },
+      protected: false,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'get',
+      handler: this.controller.get({
+        response: this.schema.${camelName}Schema,
+      }),
+      summary: \`Get details of a \${this.name}.\`,
+      operationId: \`detail:\${this.name}\`,
+      request: { params: id },
+      protected: false,
+      responses: {
+        200: {
+          description: \`Get details of a \${this.name}.\`,
+          content: {
+            'application/json': {
+              schema: this.schema.${camelName}Schema,
+            },
+          },
+        },
+        404: this.router.errors.notFound,
+        ...this.router.commonErrors,
+      },
+    });
+    this.router.register({
+      path: '/',
+      method: 'post',
+      handler: this.controller.create({
+        input: this.schema.create${pascalName}Schema,
+        response: this.schema.${camelName}Schema,
+      }),
+      summary: \`Create \${this.name}.\`,
+      operationId: \`create:\${this.name}\`,
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: this.schema.create${pascalName}Schema,
+            },
+          },
+        },
+      },
+      responses: {
+        201: {
+          description: \`Details of a \${this.name} created.\`,
+          content: {
+            'application/json': {
+              schema: this.schema.${camelName}Schema,
+            },
+          },
+        },
+        ...this.router.writeErrors,
+      },
+      protected: true,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'patch',
+      summary: \`Update \${this.name}.\`,
+      operationId: \`update:\${this.name}\`,
+      request: {
+        params: id,
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: this.schema.update${pascalName}Schema,
+            },
+          },
+        },
+      },
+      responses: {
+        204: { description: 'Request completed.' },
+        404: this.router.errors.notFound,
+        ...this.router.writeErrors,
+      },
+      handler: this.controller.update({
+        input: this.schema.update${pascalName}Schema,
+      }),
+      protected: true,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'delete',
+      summary: \`Delete \${this.name}.\`,
+      operationId: \`delete:\${this.name}\`,
+      request: {
+        params: id,
+      },
+      handler: this.controller.delete,
+      responses: {
+        204: { description: 'Resource deleted.' },
+        404: this.router.errors.notFound,
+        409: this.router.errors.conflict,
+        ...this.router.commonErrors,
+      },
+      protected: true,
+    });
+  }
+}
 `;
-  const openApiImport = `import type { OpenapiModule } from '../../core/modules/openapi/index.js';
-import { ${camelName}RoutePath, register${pascalName}OpenApi } from './${name}.openapi.js';`;
-  const moduleIndex = legacyIndex
-    .replace('export interface', `${openApiImport}\n\nexport interface`)
-    .replace(
-      '  authMiddleware: AuthMiddleware,',
-      '  openapiModule: OpenapiModule,\n  authMiddleware: AuthMiddleware,'
-    )
-    .replace(
-      '  return {',
-      `  register${pascalName}OpenApi(openapiModule.service);\n\n  return {`
-    )
-    .replace(`routePath: '${routePath}'`, `routePath: ${camelName}RoutePath`);
 
   const apiFiles = {
     'index.ts': moduleIndex,
-    [`${name}.openapi.ts`]: `import {
-  create${pascalName}Schema,
-  ${camelName}BaseSchema,
-  update${pascalName}Schema,
-} from '@complete-web-app-boilerplate/shared/modules/${name}';
-import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
-
-export const ${camelName}RoutePath = '${routePath}';
-
-export function register${pascalName}OpenApi(service: OpenapiService) {
-  service.registerCrudOpenApi({
-    routePath: ${camelName}RoutePath,
-    resource: '${name}',
-    tag: '${parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')}s',
-    createSchema: create${pascalName}Schema,
-    updateSchema: update${pascalName}Schema,
-    responseBaseSchema: ${camelName}BaseSchema,
-  });
-}
-`,
     [`entities/${name}.entity.ts`]: `import { Column, Entity } from 'typeorm';
 import { BaseEntity as EntityBase } from '../../../core/base.entity.js';
 
 @Entity('${table}')
 export class ${entity} extends EntityBase {
-  @Column({
-    name: 'name',
-    type: 'varchar',
-    length: 255
-  })
+  @Column({ name: 'name', type: 'varchar', length: 255 })
   name: string;
 }
 `,
@@ -205,92 +308,51 @@ export class ${entity} extends EntityBase {
 import type { ${entity} } from './entities/${name}.entity.js';
 import { ${baseServiceImport} } from '../../core/base.service.js';
 
-export default class ${service} extends ${baseServiceAlias ?? 'BaseService'}<
-  ${entity},
-  Repository<${entity}>
-> {
+export default class ${service} extends ${baseServiceAlias ?? 'BaseService'}<${entity}, Repository<${entity}>> {
   readonly name = '${name}';
-
   constructor(readonly repository: Repository<${entity}>) {
     super(repository);
   }
 }
 `,
     [`${name}.controller.ts`]: `import type { Request, Response } from 'express';
+import type z from 'zod';
+import type { Create${pascalName}Input, ${pascalName}BaseSchema, ${pascalName}Schema, Update${pascalName}Input } from '@complete-web-app-boilerplate/shared/modules/${name}';
+import ControllerBase from '../../core/base.controller.js';
 import { NotFoundError } from '../../core/errors.js';
 import { parseBody, parsePatchId } from '../../core/validation.js';
 import { toResponse } from '../../core/response-serializer.js';
-import {
-  create${pascalName}Schema,
-  ${camelName}BaseSchema,
-  update${pascalName}Schema,
-} from '@complete-web-app-boilerplate/shared/modules/${name}';
 import type ${service} from './${name}.service.js';
 
-export default class ${controller} {
+export default class ${controller} extends ControllerBase<${service}> {
   readonly name = '${name}';
+  constructor(protected readonly service: ${service}) { super(service); }
 
-  constructor(private readonly service: ${service}) {}
-
-  getAll = async (_request: Request, response: Response) => {
+  getAll = (schema: { response: z.ZodType<${pascalName}BaseSchema> }) => async (_request: Request, response: Response) => {
     const records = await this.service.getAll();
-
-    response.json(records.map((record) => toResponse(${camelName}BaseSchema, record)));
+    response.json(records.map((record) => toResponse(schema.response, record)));
   };
-
-  get = async (request: Request<{ id: string }>, response: Response) => {
+  get = (schema: { response: z.ZodType<${pascalName}Schema> }) => async (request: Request<{ id: string }>, response: Response) => {
     const record = await this.service.get(request.params.id);
-
-    if (!record)
-      throw new NotFoundError(
-        \`\${this.name} with ID \${request.params.id} not found\`,
-      );
-
-    response.json(toResponse(${camelName}BaseSchema, record));
+    if (!record) throw new NotFoundError(\`\${this.name} with ID \${request.params.id} not found\`);
+    response.json(toResponse(schema.response, record));
   };
-
-  create = async (request: Request, response: Response) => {
-    const data = parseBody(create${pascalName}Schema, request.body);
+  create = (schema: { input: z.ZodType<Create${pascalName}Input>; response: z.ZodType<${pascalName}Schema> }) => async (request: Request, response: Response) => {
+    const data = parseBody(schema.input, request.body);
     const record = await this.service.create(data);
-
-    response.status(201).json(toResponse(${camelName}BaseSchema, record));
+    response.status(201).json(toResponse(schema.response, record));
   };
-
-  update = async (request: Request<{ id: string }>, response: Response) => {
+  update = (schema: { input: z.ZodType<Update${pascalName}Input> }) => async (request: Request<{ id: string }>, response: Response) => {
     const id = parsePatchId(request.params.id);
-    const data = parseBody(update${pascalName}Schema, request.body);
+    const data = parseBody(schema.input, request.body);
     await this.service.update(id, data);
-
     response.status(204).send();
   };
-
   delete = async (request: Request<{ id: string }>, response: Response) => {
     await this.service.delete(request.params.id);
-
     response.status(204).send();
   };
 }
-`,
-    [`${name}.routes.ts`]: `import { Router } from 'express';
-import type ${controller} from './${name}.controller.js';
-import type { AuthMiddleware } from '../../core/middlewares/auth.middleware.js';
-
-const create${pascalName}Router = (
-  controller: ${controller},
-  authMiddleware: AuthMiddleware,
-) => {
-  const router = Router();
-
-  router.get('/', authMiddleware(), controller.getAll);
-  router.get('/:id', authMiddleware(), controller.get);
-  router.post('/', authMiddleware(), controller.create);
-  router.patch('/:id', authMiddleware(), controller.update);
-  router.delete('/:id', authMiddleware(), controller.delete);
-
-  return router;
-};
-
-export default create${pascalName}Router;
 `,
   };
 
@@ -304,7 +366,6 @@ export default create${pascalName}Router;
 
   const createdDirectories: string[] = [];
   const createdFiles: string[] = [];
-  const stagedIndex = join(lockDirectory, 'index.tmp');
 
   try {
     await mkdir(lockDirectory);
@@ -316,35 +377,8 @@ export default create${pascalName}Router;
   }
 
   try {
-    const existingIndex = await readIfPresent(indexPath);
-    let upgradeIndex = false;
-    if (existingIndex !== undefined) {
-      const formattedIndex = await formatFile(indexPath, existingIndex);
-      if (formattedIndex === (await formatFile(indexPath, legacyIndex))) {
-        const existingController = await readIfPresent(
-          join(moduleDirectory, `${name}.controller.ts`)
-        );
-        if (
-          existingController &&
-          !existingController.includes(
-            `@complete-web-app-boilerplate/shared/modules/${name}`
-          )
-        ) {
-          throw new Error(
-            `Move the request and response schemas for "${name}" to packages/shared/src/modules/${name}/schema.ts and update the controller imports before generating OpenAPI.`
-          );
-        }
-        await writeFile(stagedIndex, await formatFile(indexPath, moduleIndex), {
-          flag: 'wx',
-        });
-        upgradeIndex = true;
-      } else if (
-        formattedIndex !== (await formatFile(indexPath, moduleIndex))
-      ) {
-        throw new Error(
-          `Custom factory "${indexPath}" could not be upgraded safely. Add the OpenapiModule argument and register${pascalName}OpenApi(openapiModule.service), then wire the factory into apps/api/src/bootstrap.ts.`
-        );
-      }
+    if ((await readIfPresent(indexPath)) !== undefined) {
+      throw new Error(`Module already exists at "${moduleDirectory}"`);
     }
     for (const directory of [
       moduleDirectory,
@@ -393,12 +427,6 @@ export default create${pascalName}Router;
 
       if (formatted !== contents) await writeFile(filePath, formatted);
     }
-    if (upgradeIndex) {
-      if ((await readIfPresent(indexPath)) !== existingIndex) {
-        throw new Error(`Factory changed during generation: "${indexPath}"`);
-      }
-      await rename(stagedIndex, indexPath);
-    }
   } catch (error) {
     try {
       await Promise.all(
@@ -416,7 +444,6 @@ export default create${pascalName}Router;
     }
     throw error;
   } finally {
-    await rm(stagedIndex, { force: true });
     await rmdir(lockDirectory);
   }
 
