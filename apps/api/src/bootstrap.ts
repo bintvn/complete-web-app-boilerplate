@@ -8,11 +8,11 @@ export type AppContainer = ReturnType<typeof createAppContainer>;
 const createAppContainer = (_config: AppConfig, dataSource: DataSource) => {
   const categoryModule = new CategoryModule({
     dataSource,
-    routePath: '/category',
+    routePath: '/categories',
   });
   const postModule = new PostModule({
     dataSource,
-    routePath: '/post',
+    routePath: '/posts',
   });
   return {
     postModule,

@@ -3,7 +3,9 @@ import { type CoreContainer } from './bootstrap.js';
 import notFoundRoute from './routes/not-found.route.js';
 import type { AppContainer } from '../bootstrap.js';
 import Router from './route.js';
-import type BaseModule from './base.module.js';
+
+const normalizePath = (path: string) =>
+  `/${path.split('/').filter(Boolean).join('/')}`;
 
 const createRouter = (
   coreContainer: CoreContainer,
@@ -14,136 +16,51 @@ const createRouter = (
   const mountedNames = new Set<string>();
   const authMiddleware = coreContainer.authModule.service.middleware;
 
-  for (const module of Object.values(coreContainer)) {
-    if (module.routePath && module.router) {
-      mountedPaths.add(module.routePath.toLowerCase());
-      mountedNames.add(module.name);
+  const mountRoutes = (module: {
+    routePath?: string;
+    router?: Router | ReturnType<typeof ExpressRouter>;
+  }) => {
+    if (!module.routePath || !module.router) return;
 
-      const routePath = module.routePath.startsWith('/')
-        ? module.routePath.substring(1)
-        : module.routePath;
+    const routePath = normalizePath(module.routePath);
 
-      if (module.router instanceof Router) {
-        for (const route of module.router.routes) {
-          if (route.method === 'get') {
-            const path = route.path === '/' ? '' : route.path;
-            const fullPath = `${routePath}${path}`;
-            const cleanPath = fullPath.startsWith('/')
-              ? fullPath.substring(1)
-              : fullPath;
+    if (module.router instanceof Router) {
+      for (const route of module.router.routes) {
+        const path = normalizePath(`${routePath}/${route.path}`);
 
-            router.get(
-              `/${cleanPath}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'post') {
-            router.post(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'delete') {
-            router.delete(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'put') {
-            router.put(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'patch') {
-            router.patch(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'options') {
-            router.options(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else if (route.method === 'trace') {
-            router.trace(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          } else {
-            router.head(
-              `/${routePath}${route.path}`,
-              route.protected
-                ? authMiddleware
-                : (_req, _res, next) => {
-                    next();
-                  },
-              route.handler
-            );
-          }
-
-          router.use(`/${routePath}${route.path}`, route.handler);
+        if (route.protected) {
+          router[route.method](path, authMiddleware, route.handler);
+        } else {
+          router[route.method](path, route.handler);
         }
-      } else {
-        router.use(`/${routePath}`, module.router);
       }
+    } else {
+      router.use(routePath, module.router);
     }
-  }
+  };
 
-  const appModules: BaseModule[] = Object.values(appContainer);
-
-  for (const module of appModules) {
+  for (const module of Object.values(coreContainer)) {
     if (!module.routePath || !module.router) continue;
 
-    const routePath = module.routePath.toLowerCase();
+    mountedPaths.add(normalizePath(module.routePath).toLowerCase());
+    mountedNames.add(module.name);
+    mountRoutes(module);
+  }
+
+  for (const module of Object.values(appContainer)) {
+    if (!module.routePath) continue;
+
+    const routePath = normalizePath(module.routePath).toLowerCase();
 
     if (mountedPaths.has(routePath) || mountedNames.has(module.name)) {
       throw new Error(
-        `Duplicate API module or route: ${module.name} (/${routePath})`
+        `Duplicate API module or route: ${module.name} (${routePath})`
       );
     }
 
     mountedPaths.add(routePath);
     mountedNames.add(module.name);
-
-    const path = module.routePath.startsWith('/')
-      ? module.routePath.substring(1)
-      : module.routePath;
-
-    for (const route of module.router.routes) {
-      router.use(`/${path}${route.path}`, route.handler);
-    }
+    mountRoutes(module);
   }
 
   router.use(notFoundRoute);

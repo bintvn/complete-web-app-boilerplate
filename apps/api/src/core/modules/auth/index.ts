@@ -381,7 +381,7 @@ export default class AuthModule extends BaseModule {
         404: this.router.errors.notFound,
         401: this.router.errors.unauthorized,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/session',
@@ -442,7 +442,7 @@ export default class AuthModule extends BaseModule {
           },
         },
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/sign-out-all',
@@ -462,7 +462,7 @@ export default class AuthModule extends BaseModule {
           },
         },
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/sessions/{sessionId}',
@@ -486,7 +486,7 @@ export default class AuthModule extends BaseModule {
         },
         404: this.router.errors.notFound,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/change-password',
@@ -519,7 +519,7 @@ export default class AuthModule extends BaseModule {
         400: this.router.errors.badRequest,
         413: this.router.errors.payloadTooLarge,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/change-email',
@@ -551,7 +551,7 @@ export default class AuthModule extends BaseModule {
         400: this.router.errors.badRequest,
         413: this.router.errors.payloadTooLarge,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/change-email/verify',
@@ -586,7 +586,7 @@ export default class AuthModule extends BaseModule {
         400: this.router.errors.badRequest,
         413: this.router.errors.payloadTooLarge,
       },
-      protected: false,
+      protected: true,
     });
   }
 }

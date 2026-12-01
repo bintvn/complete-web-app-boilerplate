@@ -23,6 +23,7 @@ export default class PostModule extends BaseModule<
   PostController
 > {
   public readonly name = 'post';
+  public readonly routePath: string;
   public readonly service: PostService;
   public readonly controller: PostController;
   public readonly router: Router;
@@ -39,6 +40,7 @@ export default class PostModule extends BaseModule<
   constructor(options: PostModuleOptions) {
     super(options);
 
+    this.routePath = options.routePath;
     this.service = new PostService(
       options.dataSource.getRepository(this.entities.PostEntity)
     );

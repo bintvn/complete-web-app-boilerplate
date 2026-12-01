@@ -17,11 +17,11 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
     openapiGenerateDocument: openapiModule.service.generateDocument,
   });
   const roleModule = new RoleModule({
-    routePath: '/role',
+    routePath: '/roles',
     dataSource,
   });
   const accessControlModule = new AccessControlModule({
-    routePath: '/access-control',
+    routePath: '/access-controls',
     adminRoleSlug: config.auth.adminRoleSlug,
     dataSource,
     roleService: roleModule.service,
@@ -33,7 +33,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const userModule = new UserModule({
     dataSource,
     roleService: roleModule.service,
-    routePath: '/user',
+    routePath: '/users',
   });
   const authModule = new AuthModule({
     dataSource,
