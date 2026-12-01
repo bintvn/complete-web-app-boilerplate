@@ -1,75 +1,74 @@
 import type { Request, Response } from 'express';
 import { parseBody, parsePatchId } from '../../core/validation.js';
 import {
-  createPostSchema,
-  postBaseSchema,
-  postResponseSchema,
-  updatePostSchema,
+  type CreatePostInput,
+  type PostBaseSchema,
+  type PostSchema,
+  type UpdatePostInput,
 } from '@complete-web-app-boilerplate/shared/modules/post';
 import type PostService from './post.service.js';
 import { NotFoundError } from '../../core/errors.js';
-import {
-  serializeRelationDates,
-  toResponse,
-} from '../../core/response-serializer.js';
-import type { PostEntity } from './entities/post.entity.js';
-import { requireAuth } from '../../core/middlewares/auth.middleware.js';
+import { toResponse } from '../../core/response-serializer.js';
+import BaseController from '../../core/base.controller.js';
+import type z from 'zod';
+import type { AuthenticatedRequest } from '../../core/types/auth.types.js';
 
-function serializePost(post: PostEntity) {
-  return toResponse(
-    postResponseSchema,
-    Object.assign({}, post, {
-      categories:
-        post.categoryPosts?.map(({ category }) =>
-          category ? serializeRelationDates(category) : null
-        ) ?? [],
-    })
-  );
-}
-
-export default class PostController {
+export default class PostController extends BaseController<PostService> {
   readonly name = 'post';
 
-  constructor(private readonly service: PostService) {}
+  constructor(protected readonly service: PostService) {
+    super(service);
+  }
 
-  getAll = async (_request: Request, response: Response) => {
-    const posts = await this.service.getAllWithRelations();
+  getAll = (schema: { response: z.ZodType<PostBaseSchema[]> }) => {
+    return async (_request: Request, response: Response) => {
+      const posts = await this.service.getAllWithRelations();
 
-    response.json(posts.map((post) => toResponse(postBaseSchema, post)));
+      response.json(posts.map((post) => toResponse(schema.response, post)));
+    };
   };
 
-  get = async (request: Request<{ id: string }>, response: Response) => {
-    const post = await this.service.getWithRelations(request.params.id);
+  get = (schema: { response: z.ZodType<PostSchema> }) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const post = await this.service.getWithRelations(request.params.id);
 
-    if (!post)
-      throw new NotFoundError(
-        `${this.name} with ID ${request.params.id} not found`
-      );
+      if (!post)
+        throw new NotFoundError(
+          `${this.name} with ID ${request.params.id} not found`
+        );
 
-    response.json(serializePost(post));
+      response.json(toResponse(schema.response, post));
+    };
   };
 
-  create = async (request: Request, response: Response) => {
-    const auth = requireAuth(request);
-    const data = parseBody(createPostSchema, request.body);
-    const post = await this.service.create({
-      user: {
-        id: auth.sub,
-      },
-      title: data.title,
-      content: data.content,
-      slug: data.slug,
-    });
+  create = (schema: {
+    input: z.ZodType<CreatePostInput>;
+    response: z.ZodType<PostSchema>;
+  }) => {
+    return async (request: AuthenticatedRequest, response: Response) => {
+      const auth = this.requireAuth(request);
+      const data = parseBody(schema.input, request.body);
+      const post = await this.service.create({
+        user: {
+          id: auth.sub,
+        },
+        title: data.title,
+        content: data.content,
+        slug: data.slug,
+      });
 
-    response.status(201).json(serializePost(post));
+      response.status(201).json(toResponse(schema.response, post));
+    };
   };
 
-  update = async (request: Request<{ id: string }>, response: Response) => {
-    const id = parsePatchId(request.params.id);
-    const data = parseBody(updatePostSchema, request.body);
-    await this.service.update(id, data);
+  update = (schema: { input: z.ZodType<UpdatePostInput> }) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const id = parsePatchId(request.params.id);
+      const data = parseBody(schema.input, request.body);
+      await this.service.update(id, data);
 
-    response.status(204).send();
+      response.status(204).send();
+    };
   };
 
   delete = async (request: Request<{ id: string }>, response: Response) => {

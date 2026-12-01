@@ -16,6 +16,7 @@ const defaultConfig: AppConfig = {
     expiresInSeconds: 604800,
   },
   auth: {
+    adminRoleSlug: 'admin',
     accessSecret: 'secret',
     refreshSecret: 'secret',
     accessExpiresInSeconds: 3600,

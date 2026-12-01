@@ -2,9 +2,10 @@ import {
   OpenApiGeneratorV31,
   OpenAPIRegistry,
 } from '@asteasolutions/zod-to-openapi';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { apiErrorSchema } from '@complete-web-app-boilerplate/shared/core/modules/openapi';
 import { CoreBaseService } from '../../core-base.service.js';
+import type BaseModule from '../../base.module.js';
 
 const documentedApiErrorSchema = apiErrorSchema.meta({ id: 'ApiError' });
 
@@ -35,6 +36,17 @@ export type OpenapiServiceOptions = {
   }[];
 };
 
+export type OpenapiRegisterOptions = {
+  routePath: string;
+  resource: string;
+  tag: string;
+  createSchema: z.ZodType;
+  updateSchema: z.ZodType;
+  responseBaseSchema: z.ZodType;
+  responseSchema?: z.ZodType;
+  detailReturnsNotFound?: boolean;
+};
+
 export default class OpenapiService extends CoreBaseService {
   name = 'openapi';
   private readonly registryInstance: OpenAPIRegistry;
@@ -58,15 +70,26 @@ export default class OpenapiService extends CoreBaseService {
     return [{ bearerAuth: [] }];
   }
 
+  public register(modules: BaseModule[]) {
+    for (const module of modules) {
+      if (!module.routePath || !module.router) continue;
+      if (!module.schema) continue;
+
+      for (const route of module.router.routes) {
+        this.registryInstance.registerPath(route.routeConfig);
+      }
+    }
+  }
+
   public jsonResponse(description: string, schema: z.ZodType) {
     return { description, content: { 'application/json': { schema } } };
   }
 
-  public generateDocument() {
+  public generateDocument = () => {
     return new OpenApiGeneratorV31(
       this.registryInstance.definitions
     ).generateDocument(this.options);
-  }
+  };
 
   /** Returns the shared response descriptions for API errors. */
   get errors() {

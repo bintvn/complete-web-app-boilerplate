@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { userResponseSchema } from '../user/schema.js';
+import { userBaseSchema, UserBaseSchema } from '../user/schema.js';
+import { baseSchema } from '../../base.schema.js';
 
 const password = z.string().min(8).max(128);
 
@@ -32,17 +33,34 @@ export const verifyEmailSchema = resendEmailVerificationSchema.extend({
 });
 
 export const requestPasswordResetSchema = resendEmailVerificationSchema;
-export const verifyPasswordResetSchema = verifyEmailSchema;
+export type RequestPasswordResetInput = z.infer<
+  typeof requestPasswordResetSchema
+>;
+export const verifyPasswordResetSchema = z.object({
+  email: z.email(),
+  code: z
+    .string()
+    .length(6)
+    .regex(/^[0-9]+$/),
+});
+export type VerifyPasswordResetInput = z.infer<
+  typeof verifyPasswordResetSchema
+>;
 export const completePasswordResetSchema = resendEmailVerificationSchema.extend(
   {
+    email: z.email(),
     token: z.string().min(1).max(128),
     newPassword: password,
   }
 );
-export const passwordResetTokenResponseSchema = z.object({
-  success: z.literal(true),
-  data: z.object({ token: z.string() }),
-});
+export type CompletePasswordResetInput = z.infer<
+  typeof completePasswordResetSchema
+>;
+export const passwordResetTokenResponseSchema = z.object({ token: z.string() });
+
+export type PasswordResetTokenResponse = z.infer<
+  typeof passwordResetTokenResponseSchema
+>;
 
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1),
@@ -59,11 +77,14 @@ export const changeEmailSchema = z.object({
 });
 
 export const verifyChangedEmailSchema = changeEmailSchema.extend({
+  newEmail: z.email(),
   code: z
     .string()
     .length(6)
     .regex(/^[0-9]+$/),
 });
+
+export type VerifyChangedEmailInput = z.infer<typeof verifyChangedEmailSchema>;
 
 export const sessionInfoSchema = z.object({
   id: z.uuid(),
@@ -91,6 +112,8 @@ export const authSuccessSchema = z.object({ success: z.literal(true) });
 export const authMessageResponseSchema = authSuccessSchema.extend({
   message: z.string(),
 });
+export type AuthSuccess = z.infer<typeof authSuccessSchema>;
+export type AuthMessageResponse = z.infer<typeof authMessageResponseSchema>;
 export const authTokensSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
@@ -102,19 +125,32 @@ export type AuthTokensSchema = z.infer<typeof authTokensSchema>;
 export const authTokenResponseSchema = authSuccessSchema.extend({
   data: authTokensSchema,
 });
-export const authMeResponseSchema = authSuccessSchema.extend({
-  data: userResponseSchema,
-});
 
-const sessionSchema = z.object({
-  id: z.uuid(),
-  userAgent: z.string().nullable(),
-  ipAddress: z.string().nullable(),
-  createdAt: z.iso.datetime(),
-  lastUsedAt: z.iso.datetime().nullable(),
-  expiresAt: z.iso.datetime(),
-  isCurrent: z.boolean(),
-});
+export const sessionBaseSchema = baseSchema
+  .extend({
+    expiresAt: z.iso.datetime(),
+    lastUsedAt: z.iso.datetime().nullable(),
+    revokedAt: z.iso.datetime().nullable(),
+    refreshTokenHash: z.string().max(64),
+    userAgent: z.string().max(512).nullable(),
+    ipAddress: z.string().max(45).nullable(),
+  })
+  .openapi('SessionBase');
+
+export type SessionBaseSchema = z.infer<typeof sessionBaseSchema>;
+export type SessionSchema = SessionBaseSchema & {
+  user?: UserBaseSchema;
+};
+
+export const sessionSchema: z.ZodType<SessionSchema> = sessionBaseSchema
+  .extend({
+    get user() {
+      return userBaseSchema.optional();
+    },
+  })
+  .openapi('Session');
+
+export type AuthSession = z.infer<typeof sessionSchema>;
 export const authSessionResponseSchema = authSuccessSchema.extend({
   data: sessionSchema,
 });

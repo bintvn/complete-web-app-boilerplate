@@ -3,13 +3,10 @@ import { commonSchema } from '../../common.schema.js';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { baseSchema } from '../../base.schema.js';
 import {
-  SessionBaseSchema,
-  sessionBaseSchema,
-} from '../auth/session.schema.js';
-import {
   postBaseSchema,
   PostBaseSchema,
 } from '../../../modules/post/schema.js';
+import { sessionBaseSchema, SessionBaseSchema } from '../auth/schema.js';
 
 extendZodWithOpenApi(z);
 
@@ -51,6 +48,3 @@ export const createUserSchema = z.strictObject({
 export const updateUserSchema = createUserSchema.partial();
 export type CreateUser = z.infer<typeof createUserSchema>;
 export type UpdateUser = z.infer<typeof updateUserSchema>;
-
-export const userResponseSchema = userBaseSchema;
-export type UserResponse = z.infer<typeof userResponseSchema>;

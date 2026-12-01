@@ -1,7 +1,7 @@
 import { Column, Entity, Index, OneToMany, type Relation } from 'typeorm';
 import { BaseEntity } from '../../../base.entity.js';
 import { RoleUserEntity } from '../../role/entities/role-user.entity.js';
-import { SessionEntity } from '../../session/entities/session.entity.js';
+import { SessionEntity } from '../../auth/entities/session.entity.js';
 import { PostEntity } from '../../../../modules/post/entities/post.entity.js';
 
 @Entity('core__user')

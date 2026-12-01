@@ -2,40 +2,31 @@ import type { Request, Response } from 'express';
 import { parseBody, parsePatchId } from '../../validation.js';
 import type AccessControlService from './access-control.service.js';
 import {
+  accessControlBaseSchema,
   accessControlResponseSchema,
-  createAccessControlSchema,
-  updateAccessControlSchema,
+  type CreateAccessControl,
+  type UpdateAccessControl,
 } from '@complete-web-app-boilerplate/shared/core/modules/access-control';
 
-import {
-  serializeRelationDates,
-  toResponse,
-} from '../../response-serializer.js';
-import type { AccessControlEntity } from './entities/access-control.entity.js';
+import { toResponse } from '../../response-serializer.js';
+import BaseController from '../../base.controller.js';
+import type z from 'zod';
 
-function serializeAccessControl(accessControl: AccessControlEntity) {
-  return toResponse(
-    accessControlResponseSchema,
-    Object.assign(serializeRelationDates(accessControl), {
-      role: accessControl.role
-        ? serializeRelationDates(accessControl.role)
-        : null,
-      module: accessControl.module
-        ? serializeRelationDates(accessControl.module)
-        : null,
-    })
-  );
-}
-
-export default class AccessControlController {
+export default class AccessControlController extends BaseController {
   readonly name = 'access-control';
 
-  constructor(private readonly service: AccessControlService) {}
+  constructor(protected readonly service: AccessControlService) {
+    super(service);
+  }
 
   getAll = async (_request: Request, response: Response) => {
     const accessControls = await this.service.getAll();
 
-    response.json({ data: accessControls.map(serializeAccessControl) });
+    response.json({
+      data: accessControls.map((accessControl) =>
+        toResponse(accessControlBaseSchema, accessControl)
+      ),
+    });
   };
 
   get = async (request: Request<{ id: string }>, response: Response) => {
@@ -44,22 +35,30 @@ export default class AccessControlController {
     if (!accessControl)
       throw new Error(`${this.name} with ID ${request.params.id} not found`);
 
-    response.json({ data: serializeAccessControl(accessControl) });
+    response.json({
+      data: toResponse(accessControlResponseSchema, accessControl),
+    });
   };
 
-  create = async (request: Request, response: Response) => {
-    const data = parseBody(createAccessControlSchema, request.body);
-    const accessControl = await this.service.create(data);
+  create = (schema: z.ZodType<CreateAccessControl>) => {
+    return async (request: Request, response: Response) => {
+      const data = parseBody(schema, request.body);
+      const accessControl = await this.service.create(data);
 
-    response.status(201).json({ data: serializeAccessControl(accessControl) });
+      response
+        .status(201)
+        .json({ data: toResponse(accessControlResponseSchema, accessControl) });
+    };
   };
 
-  update = async (request: Request<{ id: string }>, response: Response) => {
-    const id = parsePatchId(request.params.id);
-    const data = parseBody(updateAccessControlSchema, request.body);
-    await this.service.update(id, data);
+  update = (schema: z.ZodType<UpdateAccessControl>) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const id = parsePatchId(request.params.id);
+      const data = parseBody(schema, request.body);
+      await this.service.update(id, data);
 
-    response.status(204).send();
+      response.status(204).send();
+    };
   };
 
   delete = async (request: Request<{ id: string }>, response: Response) => {

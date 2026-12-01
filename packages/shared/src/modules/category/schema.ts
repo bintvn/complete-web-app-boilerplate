@@ -1,6 +1,27 @@
 import { z } from 'zod';
 import { commonSchema } from '../../core/common.schema.js';
-import { categoryBaseSchema } from './fields.schema.js';
+import { baseSchema } from '../../core/base.schema.js';
+import { postBaseSchema, PostBaseSchema } from '../post/schema.js';
+
+export const categoryBaseSchema = baseSchema
+  .extend({
+    name: z.string(),
+    slug: z.string(),
+  })
+  .openapi('CategoryBase');
+
+export type CategoryBaseSchema = z.infer<typeof categoryBaseSchema>;
+export type CategorySchema = z.infer<typeof categoryBaseSchema> & {
+  posts?: PostBaseSchema[];
+};
+
+export const categorySchema: z.ZodType<CategorySchema> = categoryBaseSchema
+  .extend({
+    get posts() {
+      return postBaseSchema.array().optional();
+    },
+  })
+  .openapi('Category');
 
 const { name, slug } = commonSchema;
 export const createCategorySchema = z.strictObject({
@@ -8,8 +29,5 @@ export const createCategorySchema = z.strictObject({
   slug,
 });
 export const updateCategorySchema = createCategorySchema.partial();
-export type CreateCategory = z.infer<typeof createCategorySchema>;
-export type UpdateCategory = z.infer<typeof updateCategorySchema>;
-
-export const categoryResponseSchema = categoryBaseSchema;
-export type CategoryResponse = z.infer<typeof categoryResponseSchema>;
+export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;

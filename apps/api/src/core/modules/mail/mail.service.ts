@@ -1,6 +1,5 @@
 import type { Repository } from 'typeorm';
 import { BaseService } from '../../base.service.js';
-import type { AppConfig } from '../../types/app.types.js';
 import {
   createTransport,
   type Mail,
@@ -13,6 +12,7 @@ import {
   VerificationCodeEmail,
   WelcomeEmail,
 } from '@complete-web-app-boilerplate/email-template';
+import type MailModule from './index.js';
 
 export type SendVerificationMailParams = {
   email: string;
@@ -32,11 +32,11 @@ export default class MailService extends BaseService<MailEntity> {
 
   constructor(
     repository: Repository<MailEntity>,
-    private readonly config: AppConfig
+    private readonly config: MailModule['options']['smtp']
   ) {
     super(repository);
 
-    const { host, port, secure, username, password } = this.config.smtp;
+    const { host, port, secure, username, password } = this.config;
     this.transporter = createTransport({
       host,
       port,
@@ -50,7 +50,7 @@ export default class MailService extends BaseService<MailEntity> {
   }
 
   public async sendWelcomeMail({ email, userName }: SendWelcomeMailParams) {
-    const { fromEmail } = this.config.smtp;
+    const { fromEmail } = this.config;
 
     if (!this.isSMTPConfigured()) return false;
 
@@ -103,7 +103,7 @@ export default class MailService extends BaseService<MailEntity> {
     expiresInMinutes,
     purpose = 'verification',
   }: SendVerificationMailParams): Promise<boolean> {
-    const { fromEmail } = this.config.smtp;
+    const { fromEmail } = this.config;
 
     if (!this.isSMTPConfigured()) return false;
 
@@ -161,7 +161,7 @@ export default class MailService extends BaseService<MailEntity> {
   }
 
   private isSMTPConfigured() {
-    const { host, port, fromEmail, username, password } = this.config.smtp;
+    const { host, port, fromEmail, username, password } = this.config;
     if (
       !host ||
       !port ||

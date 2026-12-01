@@ -1,12 +1,26 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { type NextFunction, type Response } from 'express';
+import {
+  createHmac,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
 import {
   hash as hashPassword,
   verify as verifyPassword,
 } from '@node-rs/argon2';
 import jwt from 'jsonwebtoken';
 import type { JwtPayload, SignOptions } from 'jsonwebtoken';
-import { IsNull, Not, type EntityManager } from 'typeorm';
 import {
+  DataSource,
+  IsNull,
+  Not,
+  Repository,
+  type EntityManager,
+} from 'typeorm';
+import {
+  AppError,
   AuthError,
   ForbiddenError,
   NotFoundError,
@@ -14,17 +28,16 @@ import {
 } from '../../errors.js';
 import type {
   AccessTokenPayload,
+  AuthenticatedRequest,
+  BearerAuthLocals,
   RefreshTokenPayload,
 } from '../../types/auth.types.js';
 import type UserService from '../user/user.service.js';
 import type RoleService from '../role/role.service.js';
 import type { RoleEntity } from '../role/entities/role.entity.js';
 import type MailService from '../mail/mail.service.js';
-import type { AuthModuleDependencies } from './index.js';
 import type { UserEntity } from '../user/entities/user.entity.js';
-import type { SessionEntity } from '../session/entities/session.entity.js';
-import type SessionService from '../session/session.service.js';
-import type VerificationService from '../verification/verification.service.js';
+import type { SessionEntity } from './entities/session.entity.js';
 import { CoreBaseService } from '../../core-base.service.js';
 import type { AppConfig } from '../../types/app.types.js';
 import type {
@@ -36,31 +49,67 @@ import type {
   SessionInfo,
   SignInInput,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
+import type { VerificationEntity } from './entities/verification.entity.js';
 
 const EMAIL_VERIFICATION_PURPOSE = 'verify_email';
 const EMAIL_CHANGE_PURPOSE = 'change_email';
 const PASSWORD_RESET_PURPOSE = 'password_reset';
 const PASSWORD_RESET_PROOF_PURPOSE = 'password_reset_proof';
 
+export interface AuthServiceDependencies {
+  mailService: MailService;
+  userService: UserService;
+  roleService: RoleService;
+  entities: {
+    SessionEntity: typeof SessionEntity;
+    VerificationEntity: typeof VerificationEntity;
+  };
+}
+
+export type VerificationTarget = {
+  userId: UserEntity['id'];
+  purpose: string;
+  destination: string;
+};
+
+export type VerificationServiceOptions = {
+  otpSecret: string;
+  codeTtlMinutes: number;
+  maxFailedAttempts: number;
+  sendCooldownMs: number;
+  sendWindowMs: number;
+  maxSendsPerWindow: number;
+};
+
 export class AuthService extends CoreBaseService {
   public readonly name = 'auth';
   private readonly mailService: MailService;
-  private readonly sessionService: SessionService;
   private readonly userService: UserService;
   private readonly roleService: RoleService;
-  private readonly verificationService: VerificationService;
+  private readonly sessionRepository: Repository<SessionEntity>;
+  private readonly verificationRepository: Repository<VerificationEntity>;
+  private readonly otpSecret: string;
 
   constructor(
-    protected readonly dependencies: AuthModuleDependencies,
-    public readonly config: AppConfig
+    protected readonly dataSource: DataSource,
+    protected readonly dependencies: AuthServiceDependencies,
+    protected readonly config: AppConfig['auth']
   ) {
     super();
 
+    if (!this.config.verification.otpSecret)
+      throw new AppError('OTP Secret is required', 500);
+
+    this.otpSecret = this.config.verification.otpSecret;
     this.mailService = dependencies.mailService;
-    this.sessionService = dependencies.sessionService;
+    this.sessionRepository = this.dataSource.getRepository(
+      dependencies.entities.SessionEntity
+    );
     this.userService = dependencies.userService;
     this.roleService = dependencies.roleService;
-    this.verificationService = dependencies.verificationService;
+    this.verificationRepository = this.dataSource.getRepository(
+      this.dependencies.entities.VerificationEntity
+    );
     this.config = config;
   }
 
@@ -109,6 +158,7 @@ export class AuthService extends CoreBaseService {
   /** Authenticates credentials and refuses to create a session for disabled accounts. */
   public async signin(input: SignInInput): Promise<AuthTokensSchema> {
     const normalizedEmail = this.normalizeEmail(input.email);
+
     return this.userService.repository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(
         this.userService.repository.target
@@ -175,10 +225,10 @@ export class AuthService extends CoreBaseService {
   ): Promise<AuthTokensSchema> {
     const payload = this.verifyRefreshToken(refreshToken);
 
-    const result = await this.sessionService.repository.manager.transaction(
+    const result = await this.sessionRepository.manager.transaction(
       async (manager) => {
         const repository = manager.getRepository(
-          this.sessionService.repository.target
+          this.dependencies.entities.SessionEntity
         );
         const session = await repository.findOne({
           where: { id: payload.sid, user: { id: payload.sub } },
@@ -239,7 +289,7 @@ export class AuthService extends CoreBaseService {
         const now = new Date();
         session.refreshTokenHash = this.hashToken(tokens.refreshToken);
         session.expiresAt = new Date(
-          now.getTime() + this.config.auth.refreshExpiresInSeconds * 1000
+          now.getTime() + this.config.refreshExpiresInSeconds * 1000
         );
         session.lastUsedAt = now;
         if (metadata?.ipAddress !== undefined)
@@ -256,9 +306,9 @@ export class AuthService extends CoreBaseService {
 
   public verifyAccessToken(accessToken: string): AccessTokenPayload {
     try {
-      const decoded = jwt.verify(accessToken, this.config.auth.accessSecret, {
-        issuer: this.config.auth.issuer,
-        audience: this.config.auth.audience,
+      const decoded = jwt.verify(accessToken, this.config.accessSecret, {
+        issuer: this.config.issuer,
+        audience: this.config.audience,
       });
 
       if (!this.isAccessTokenPayload(decoded))
@@ -300,7 +350,7 @@ export class AuthService extends CoreBaseService {
         where: { id: userId },
         relations: { roleUsers: { role: true } },
       }),
-      this.sessionService.repository.findOne({
+      this.sessionRepository.findOne({
         where: { id: sessionId, user: { id: userId } },
       }),
     ]);
@@ -328,7 +378,7 @@ export class AuthService extends CoreBaseService {
     userId: UserEntity['id'],
     currentSessionId?: SessionEntity['id']
   ): Promise<SessionInfo[]> {
-    const sessions = await this.sessionService.repository.find({
+    const sessions = await this.sessionRepository.find({
       where: {
         user: {
           id: userId,
@@ -360,7 +410,7 @@ export class AuthService extends CoreBaseService {
     sessionId: SessionEntity['id'],
     userId?: UserEntity['id']
   ): Promise<void> {
-    const session = await this.sessionService.repository.findOne({
+    const session = await this.sessionRepository.findOne({
       where: {
         id: sessionId,
         user: { id: userId },
@@ -382,7 +432,7 @@ export class AuthService extends CoreBaseService {
         ? { id: sessionId, user: { id: userId }, revokedAt: IsNull() }
         : { id: sessionId, revokedAt: IsNull() };
 
-    await this.sessionService.repository.update(whereClause, {
+    await this.sessionRepository.update(whereClause, {
       revokedAt: new Date(),
     });
   }
@@ -390,7 +440,7 @@ export class AuthService extends CoreBaseService {
   public async signoutByRefreshToken(refreshToken: string): Promise<void> {
     const tokenHash = this.hashToken(refreshToken);
 
-    await this.sessionService.repository.update(
+    await this.sessionRepository.update(
       { refreshTokenHash: tokenHash, revokedAt: IsNull() },
       { revokedAt: new Date() }
     );
@@ -400,7 +450,7 @@ export class AuthService extends CoreBaseService {
     userId: UserEntity['id'],
     targetSessionId: SessionEntity['id']
   ): Promise<void> {
-    const result = await this.sessionService.repository.update(
+    const result = await this.sessionRepository.update(
       { id: targetSessionId, user: { id: userId }, revokedAt: IsNull() },
       { revokedAt: new Date() }
     );
@@ -426,7 +476,7 @@ export class AuthService extends CoreBaseService {
           }
         : { user: { id: userId }, revokedAt: IsNull() };
 
-    await this.sessionService.repository.update(whereClause, {
+    await this.sessionRepository.update(whereClause, {
       revokedAt: new Date(),
     });
   }
@@ -440,9 +490,7 @@ export class AuthService extends CoreBaseService {
   ): Promise<void> {
     await this.userService.repository.manager.transaction(async (manager) => {
       const users = manager.getRepository(this.userService.repository.target);
-      const sessions = manager.getRepository(
-        this.sessionService.repository.target
-      );
+      const sessions = manager.getRepository(this.sessionRepository.target);
       const user = await users.findOne({
         where: { id: input.userId },
         lock: { mode: 'pessimistic_write' },
@@ -516,7 +564,7 @@ export class AuthService extends CoreBaseService {
             409,
             'EMAIL_ALREADY_EXISTS'
           );
-        const challenge = await this.verificationService.issue(
+        const challenge = await this.verification.issue(
           {
             userId: user.id,
             purpose: EMAIL_CHANGE_PURPOSE,
@@ -558,7 +606,7 @@ export class AuthService extends CoreBaseService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!user) return false;
-        const consumed = await this.verificationService.consume(
+        const consumed = await this.verification.consume(
           { userId, purpose: EMAIL_CHANGE_PURPOSE, destination: email },
           code,
           manager
@@ -589,18 +637,23 @@ export class AuthService extends CoreBaseService {
     const delivery = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
+
         if (!user) return null;
+
         const target = {
           userId: user.id,
           purpose: PASSWORD_RESET_PURPOSE,
           destination: user.email,
         };
-        const challenge = await this.verificationService.issue(target, manager);
+        const challenge = await this.verification.issue(target, manager);
+
         if (!challenge) return null;
-        await this.verificationService.invalidate(
+
+        await this.verification.invalidate(
           { ...target, purpose: PASSWORD_RESET_PROOF_PURPOSE },
           manager
         );
+
         return { email: user.email, ...challenge };
       }
     );
@@ -619,15 +672,19 @@ export class AuthService extends CoreBaseService {
     const token = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
+
         if (!user) return null;
+
         const target = {
           userId: user.id,
           purpose: PASSWORD_RESET_PURPOSE,
           destination: user.email,
         };
-        if (!(await this.verificationService.consume(target, code, manager)))
+
+        if (!(await this.verification.consume(target, code, manager)))
           return null;
-        return this.verificationService.issueProof(
+
+        return this.verification.issueProof(
           { ...target, purpose: PASSWORD_RESET_PROOF_PURPOSE },
           manager
         );
@@ -652,23 +709,28 @@ export class AuthService extends CoreBaseService {
     const completed = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
+
         if (!user) return false;
+
         const target = {
           userId: user.id,
           purpose: PASSWORD_RESET_PROOF_PURPOSE,
           destination: user.email,
         };
-        if (!(await this.verificationService.consume(target, token, manager)))
+
+        if (!(await this.verification.consume(target, token, manager)))
           return false;
+
         await manager
           .getRepository(this.userService.repository.target)
           .update(user.id, { passwordHash });
         await manager
-          .getRepository(this.sessionService.repository.target)
+          .getRepository(this.sessionRepository.target)
           .update(
             { user: { id: user.id }, revokedAt: IsNull() },
             { revokedAt: new Date() }
           );
+
         return true;
       }
     );
@@ -680,16 +742,98 @@ export class AuthService extends CoreBaseService {
       );
   }
 
-  /** Locks an eligible user while processing a reset challenge. */
-  private findResetUser(email: string, manager: EntityManager) {
-    return manager.getRepository(this.userService.repository.target).findOne({
-      where: {
-        email: this.normalizeEmail(email),
-        disabled: false,
-        deletedAt: IsNull(),
-      },
-      lock: { mode: 'pessimistic_write' },
-    });
+  public middleware = async (
+    request: AuthenticatedRequest,
+    respose: Response<unknown, BearerAuthLocals>,
+    next: NextFunction
+  ) => {
+    const [authorization, duplicateAuthorization] =
+      request.headersDistinct.authorization ?? [];
+    const [scheme, token, extra] = authorization?.trim().split(/\s+/, 3) ?? [];
+
+    if (scheme?.toLowerCase() !== 'bearer') {
+      respose.locals.bearerCredentials = 'missing';
+      next(
+        new AuthError(
+          'Authorization Bearer header is required',
+          401,
+          'TOKEN_MISSING'
+        )
+      );
+      return;
+    }
+
+    if (
+      !token ||
+      extra ||
+      token.includes(',') ||
+      duplicateAuthorization !== undefined
+    ) {
+      respose.locals.bearerCredentials = 'malformed';
+      next(
+        new AuthError(
+          token
+            ? 'Authorization Bearer header is malformed'
+            : 'Access token is empty',
+          400,
+          token ? 'TOKEN_INVALID' : 'TOKEN_MISSING'
+        )
+      );
+
+      return;
+    }
+
+    respose.locals.bearerCredentials = 'provided';
+
+    try {
+      const auth = this.verifyAccessToken(token);
+      const session = await this.sessionRepository.findOne({
+        where: { id: auth.sid, user: { id: auth.sub } },
+        relations: { user: { roleUsers: { role: true } } },
+      });
+
+      if (
+        !session ||
+        session.revokedAt !== null ||
+        session.expiresAt.getTime() <= Date.now()
+      ) {
+        throw new AuthError(
+          'Session has been ended or revoked',
+          401,
+          'SESSION_REVOKED'
+        );
+      }
+
+      if (session.user.disabled) {
+        throw new ForbiddenError('account is disabled');
+      }
+
+      const roleUsers = (session.user.roleUsers ?? []).filter(
+        (item) =>
+          !item.disabled &&
+          !item.deletedAt &&
+          item.role &&
+          !item.role.disabled &&
+          !item.role.deletedAt
+      );
+
+      request.auth = {
+        ...auth,
+        roles: roleUsers
+          .map((item) => item.role?.slug)
+          .filter((role): role is string => role !== undefined),
+      };
+
+      next();
+    } catch (error: unknown) {
+      next(error);
+    }
+  };
+
+  public requireAuth(req: AuthenticatedRequest): AccessTokenPayload {
+    if (!req.auth) throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
+
+    return req.auth;
   }
 
   public async verifyEmail(email: string, code: string): Promise<void> {
@@ -698,7 +842,7 @@ export class AuthService extends CoreBaseService {
         const user = await this.findPendingVerificationUser(email, manager);
         if (!user) return false;
 
-        const consumed = await this.verificationService.consume(
+        const consumed = await this.verification.consume(
           this.emailVerificationTarget(user),
           code,
           manager
@@ -730,12 +874,177 @@ export class AuthService extends CoreBaseService {
         if (!user) return null;
 
         const target = this.emailVerificationTarget(user);
-        const challenge = await this.verificationService.issue(target, manager);
+        const challenge = await this.verification.issue(target, manager);
         return challenge ? { email: target.destination, ...challenge } : null;
       }
     );
 
     if (delivery) await this.mailService.sendVerificationMail(delivery);
+  }
+
+  public verification = {
+    issue: async (target: VerificationTarget, manager: EntityManager) => {
+      const repository = manager.getRepository(
+        this.verificationRepository.target
+      );
+      const previous = await this.verification.findChallenge(target, manager);
+      const now = Date.now();
+      const issuedAtHistory = (previous?.issuedAtHistory ?? []).filter(
+        (issuedAt) => issuedAt > now - this.config.verification.sendWindowMs
+      );
+
+      if (
+        issuedAtHistory.length >= this.config.verification.maxSendsPerWindow ||
+        issuedAtHistory.some(
+          (issuedAt) => issuedAt > now - this.config.verification.sendCooldownMs
+        )
+      ) {
+        return null;
+      }
+
+      let code: string;
+      let codeDigest: string;
+      do {
+        code = randomInt(0, 1_000_000).toString().padStart(6, '0');
+        codeDigest = this.digest(target, code);
+      } while (codeDigest === previous?.codeDigest);
+
+      const challenge =
+        previous ??
+        repository.create({
+          user: { id: target.userId },
+          purpose: target.purpose,
+        });
+      challenge.destination = target.destination;
+      challenge.codeDigest = codeDigest;
+      challenge.expiresAt = new Date(
+        now + this.config.verification.codeTtlMinutes * 60_000
+      );
+      challenge.consumedAt = null;
+      challenge.failedAttempts = 0;
+      challenge.issuedAtHistory = [...issuedAtHistory, now];
+      await repository.save(challenge);
+
+      return {
+        code,
+        expiresInMinutes: this.config.verification.codeTtlMinutes,
+      };
+    },
+    findChallenge: (target: VerificationTarget, manager: EntityManager) => {
+      return manager
+        .getRepository(this.verificationRepository.target)
+        .findOneBy({ user: { id: target.userId }, purpose: target.purpose });
+    },
+    consume: async (
+      target: VerificationTarget,
+      code: string,
+      manager: EntityManager
+    ): Promise<boolean> => {
+      const repository = manager.getRepository(
+        this.verificationRepository.target
+      );
+      const challenge = await this.verification.findChallenge(target, manager);
+      const now = new Date();
+
+      if (
+        !challenge ||
+        challenge.destination !== target.destination ||
+        challenge.consumedAt !== null ||
+        challenge.expiresAt <= now ||
+        challenge.failedAttempts >= this.config.verification.maxFailedAttempts
+      ) {
+        return false;
+      }
+
+      const matches = timingSafeEqual(
+        Buffer.from(challenge.codeDigest, 'hex'),
+        Buffer.from(this.digest(target, code), 'hex')
+      );
+
+      if (matches) {
+        challenge.consumedAt = now;
+      } else {
+        challenge.failedAttempts++;
+      }
+
+      await repository.save(challenge);
+
+      return matches;
+    },
+    issueProof: async (
+      target: VerificationTarget,
+      manager: EntityManager
+    ): Promise<string> => {
+      const repository = manager.getRepository(
+        this.verificationRepository.target
+      );
+      const previous = await this.verification.findChallenge(target, manager);
+      const proof = randomBytes(32).toString('hex');
+      const challenge =
+        previous ??
+        repository.create({
+          user: { id: target.userId },
+          purpose: target.purpose,
+        });
+      challenge.destination = target.destination;
+      challenge.codeDigest = this.digest(target, proof);
+      challenge.expiresAt = new Date(
+        Date.now() + this.config.verification.codeTtlMinutes * 60_000
+      );
+      challenge.consumedAt = null;
+      challenge.failedAttempts = 0;
+      challenge.issuedAtHistory = [];
+      await repository.save(challenge);
+      return proof;
+    },
+    invalidate: async (
+      target: VerificationTarget,
+      manager: EntityManager
+    ): Promise<void> => {
+      const challenge = await this.verification.findChallenge(target, manager);
+      if (challenge && !challenge.consumedAt) {
+        challenge.consumedAt = new Date();
+        await manager
+          .getRepository(this.verificationRepository.target)
+          .save(challenge);
+      }
+    },
+    digest: (target: VerificationTarget, code: string) => {
+      return createHmac('sha256', this.otpSecret)
+        .update(
+          JSON.stringify([
+            target.userId,
+            target.purpose,
+            target.destination,
+            code,
+          ])
+        )
+        .digest('hex');
+    },
+  };
+
+  private digest(target: VerificationTarget, code: string): string {
+    return createHmac('sha256', this.otpSecret)
+      .update(
+        JSON.stringify([
+          target.userId,
+          target.purpose,
+          target.destination,
+          code,
+        ])
+      )
+      .digest('hex');
+  }
+
+  private findResetUser(email: string, manager: EntityManager) {
+    return manager.getRepository(this.userService.repository.target).findOne({
+      where: {
+        email: this.normalizeEmail(email),
+        disabled: false,
+        deletedAt: IsNull(),
+      },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
   private findPendingVerificationUser(email: string, manager: EntityManager) {
@@ -758,8 +1067,6 @@ export class AuthService extends CoreBaseService {
     };
   }
 
-  /** Creates a session with application-generated UTC timestamps and issues its tokens. */
-  /** Creates session credentials within the transaction that authenticated the user. */
   private async createSessionAndTokens(
     user: {
       id: UserEntity['id'];
@@ -771,7 +1078,7 @@ export class AuthService extends CoreBaseService {
   ): Promise<AuthTokensSchema> {
     const now = new Date();
     const expiresAt = new Date(
-      now.getTime() + this.config.auth.refreshExpiresInSeconds * 1000
+      now.getTime() + this.config.refreshExpiresInSeconds * 1000
     );
 
     const userData = await manager
@@ -782,9 +1089,7 @@ export class AuthService extends CoreBaseService {
 
     if (!userData) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
 
-    const sessions = manager.getRepository(
-      this.sessionService.repository.target
-    );
+    const sessions = manager.getRepository(this.sessionRepository.target);
     const session = sessions.create({
       user: userData,
       createdAt: now,
@@ -832,25 +1137,25 @@ export class AuthService extends CoreBaseService {
     };
 
     const accessOptions: SignOptions = {
-      expiresIn: this.config.auth.accessExpiresInSeconds,
-      issuer: this.config.auth.issuer,
-      audience: this.config.auth.audience,
+      expiresIn: this.config.accessExpiresInSeconds,
+      issuer: this.config.issuer,
+      audience: this.config.audience,
     };
 
     const refreshOptions: SignOptions = {
-      expiresIn: this.config.auth.refreshExpiresInSeconds,
-      issuer: this.config.auth.issuer,
-      audience: this.config.auth.audience,
+      expiresIn: this.config.refreshExpiresInSeconds,
+      issuer: this.config.issuer,
+      audience: this.config.audience,
     };
 
     const accessToken = jwt.sign(
       accessPayload,
-      this.config.auth.accessSecret,
+      this.config.accessSecret,
       accessOptions
     );
     const refreshToken = jwt.sign(
       refreshPayload,
-      this.config.auth.refreshSecret,
+      this.config.refreshSecret,
       refreshOptions
     );
 
@@ -858,16 +1163,16 @@ export class AuthService extends CoreBaseService {
       accessToken,
       refreshToken,
       tokenType: 'Bearer',
-      accessTokenExpiresIn: this.config.auth.accessExpiresInSeconds,
-      refreshTokenExpiresIn: this.config.auth.refreshExpiresInSeconds,
+      accessTokenExpiresIn: this.config.accessExpiresInSeconds,
+      refreshTokenExpiresIn: this.config.refreshExpiresInSeconds,
     };
   }
 
   private verifyRefreshToken(refreshToken: string): RefreshTokenPayload {
     try {
-      const decoded = jwt.verify(refreshToken, this.config.auth.refreshSecret, {
-        issuer: this.config.auth.issuer,
-        audience: this.config.auth.audience,
+      const decoded = jwt.verify(refreshToken, this.config.refreshSecret, {
+        issuer: this.config.issuer,
+        audience: this.config.audience,
       });
 
       if (!this.isRefreshTokenPayload(decoded)) {

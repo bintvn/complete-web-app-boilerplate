@@ -1,48 +1,67 @@
 import type { Request, Response } from 'express';
-import { parseBody, parsePatchId } from '../../../core/validation.js';
+import { parsePatchId } from '../../../core/validation.js';
 import {
-  createUserSchema,
-  updateUserSchema,
+  type CreateUser,
+  type UpdateUser,
+  type UserBaseSchema,
+  type UserSchema,
 } from '@complete-web-app-boilerplate/shared/core/modules/user';
 import type UserService from './user.service.js';
 import { NotFoundError } from '../../../core/errors.js';
-import { serializeUser } from './user.serializer.js';
+import BaseController from '../../base.controller.js';
+import { toResponse } from '../../response-serializer.js';
+import type z from 'zod';
 
-export default class UserController {
+export default class UserController extends BaseController<UserService> {
   readonly name = 'user';
 
-  constructor(private readonly service: UserService) {}
+  constructor(protected readonly service: UserService) {
+    super(service);
+  }
 
-  getAll = async (_request: Request, response: Response) => {
-    const users = await this.service.getAll();
+  getAll = (schema: { response: z.ZodType<UserBaseSchema[]> }) => {
+    return async (_request: Request, response: Response) => {
+      const users = await this.service.getAll();
 
-    response.json({ data: users.map(serializeUser) });
+      response.json({
+        data: users.map((user) => toResponse(schema.response, user)),
+      });
+    };
   };
 
-  get = async (request: Request<{ id: string }>, response: Response) => {
-    const user = await this.service.get(request.params.id);
+  get = (schema: { response: z.ZodType<UserSchema> }) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const user = await this.service.get(request.params.id);
 
-    if (!user)
-      throw new NotFoundError(
-        `${this.name} with ID ${request.params.id} not found`
-      );
+      if (!user)
+        throw new NotFoundError(
+          `${this.name} with ID ${request.params.id} not found`
+        );
 
-    response.json({ data: serializeUser(user) });
+      response.json(toResponse(schema.response, user));
+    };
   };
 
-  create = async (request: Request, response: Response) => {
-    const data = parseBody(createUserSchema, request.body);
-    const user = await this.service.create(data);
+  create = (schema: {
+    input: z.ZodType<CreateUser>;
+    response: z.ZodType<UserSchema>;
+  }) => {
+    return async (request: Request, response: Response) => {
+      const data = schema.input.parse(request.body);
+      const user = await this.service.create(data);
 
-    response.status(201).json({ data: serializeUser(user) });
+      response.status(201).json(toResponse(schema.response, user));
+    };
   };
 
-  update = async (request: Request<{ id: string }>, response: Response) => {
-    const id = parsePatchId(request.params.id);
-    const data = parseBody(updateUserSchema, request.body);
-    await this.service.update(id, data);
+  update = (schema: { input: z.ZodType<UpdateUser> }) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const id = parsePatchId(request.params.id);
+      const data = schema.input.parse(request.body);
+      await this.service.update(id, data);
 
-    response.status(204).send();
+      response.status(204).send();
+    };
   };
 
   delete = async (request: Request<{ id: string }>, response: Response) => {

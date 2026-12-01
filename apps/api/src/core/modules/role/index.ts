@@ -1,43 +1,180 @@
 import RoleController from './role.controller.js';
-import type { OpenapiModule } from '../openapi/index.js';
-import { roleRoutePath, registerRoleOpenApi } from './role.openapi.js';
 import RoleService from './role.service.js';
-import createRoleRouter from './role.route.js';
 import { RoleEntity } from './entities/role.entity.js';
-import type { DataSource } from 'typeorm';
-import type { Module } from '../../types/module.types.js';
-import type { Router } from 'express';
 import { RoleUserEntity } from './entities/role-user.entity.js';
-import type { AuthMiddleware } from '../../middlewares/auth.middleware.js';
+import BaseModule from '../../base.module.js';
+import type { DataSource, Repository } from 'typeorm';
+import {
+  createRoleSchema,
+  updateRoleSchema,
+  roleBaseSchema,
+  roleResponseSchema,
+} from '@complete-web-app-boilerplate/shared/core/modules/role';
+import Router from '../../route.js';
+import z from 'zod';
 
-export interface RoleModule extends Module {
-  service: RoleService;
-  controller: RoleController;
-  router: Router;
-}
-
-const createRoleModule = (
-  dataSource: DataSource,
-  openapiModule: OpenapiModule,
-  authMiddleware: AuthMiddleware
-): RoleModule => {
-  const service = new RoleService(
-    dataSource.getRepository(RoleEntity),
-    dataSource.getRepository(RoleUserEntity)
-  );
-  const controller = new RoleController(service);
-  const router = createRoleRouter(controller, authMiddleware);
-
-  registerRoleOpenApi(openapiModule.service);
-
-  return {
-    name: 'role',
-    entities: [RoleEntity, RoleUserEntity],
-    service,
-    controller,
-    router,
-    routePath: roleRoutePath,
-  };
+export type RoleModuleOptions = {
+  dataSource: DataSource;
+  routePath?: string;
 };
 
-export default createRoleModule;
+export class RoleModule extends BaseModule<
+  RoleModuleOptions,
+  RoleEntity,
+  RoleService,
+  RoleController
+> {
+  public readonly name = 'role';
+  public readonly routePath?: string;
+  public readonly entities = {
+    RoleEntity,
+    RoleUserEntity,
+  };
+  public readonly service: RoleService;
+  public readonly controller: RoleController;
+  public readonly router: Router;
+  public readonly schema = {
+    createRoleSchema,
+    updateRoleSchema,
+    roleBaseSchema,
+    roleResponseSchema,
+  };
+  private readonly roleRepository: Repository<RoleEntity>;
+
+  constructor(options: RoleModuleOptions) {
+    super(options);
+
+    this.routePath = options.routePath ?? '/role';
+    this.roleRepository = options.dataSource.getRepository(RoleEntity);
+
+    this.service = new RoleService(this.roleRepository, this.entities);
+    this.controller = new RoleController(this.service);
+    this.router = new Router({
+      name: this.name,
+      routePath: this.routePath,
+    });
+
+    const id = z.object({ id: z.string() });
+
+    this.router.register({
+      path: '/',
+      method: 'get',
+      handler: this.controller.getAll,
+      summary: `Get all ${this.name}s.`,
+      operationId: `list:${this.name}`,
+      responses: {
+        200: {
+          description: `Get all ${this.name}s.`,
+          content: {
+            'application/json': {
+              schema: z.array(this.schema.roleBaseSchema),
+            },
+          },
+        },
+        ...this.router.commonErrors,
+      },
+      protected: true,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'get',
+      handler: this.controller.get,
+      summary: `Get details of a ${this.name}.`,
+      operationId: `detail:${this.name}`,
+      request: { params: id },
+      protected: true,
+      responses: {
+        200: {
+          description: `Get details of a ${this.name}.`,
+          content: {
+            'application/json': {
+              schema: this.schema.roleBaseSchema,
+            },
+          },
+        },
+        404: this.router.errors.notFound,
+        ...this.router.commonErrors,
+      },
+    });
+    this.router.register({
+      path: '/',
+      method: 'post',
+      handler: this.controller.create(this.schema.createRoleSchema),
+      summary: `Create ${this.name}.`,
+      operationId: `create:${this.name}`,
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: this.schema.roleBaseSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        201: {
+          description: `Details of a ${this.name} created.`,
+          content: {
+            'application/json': {
+              schema: z.array(this.schema.roleBaseSchema),
+            },
+          },
+        },
+        ...this.router.writeErrors,
+      },
+      protected: true,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'patch',
+      summary: `Update ${this.name}.`,
+      operationId: `update:${this.name}`,
+      request: {
+        params: id,
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: this.schema.updateRoleSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        204: { description: 'Request completed.' },
+        404: this.router.errors.notFound,
+        ...this.router.writeErrors,
+      },
+      handler: this.controller.update(this.schema.updateRoleSchema),
+      protected: true,
+    });
+    this.router.register({
+      path: '/:id',
+      method: 'delete',
+      summary: `Delete ${this.name}.`,
+      operationId: `delete:${this.name}`,
+      request: {
+        params: id,
+      },
+      handler: this.controller.delete,
+      responses: {
+        204: { description: 'Resource deleted.' },
+        404: this.router.errors.notFound,
+        409: this.router.errors.conflict,
+        ...this.router.commonErrors,
+      },
+      protected: true,
+    });
+  }
+
+  async initialize() {
+    this.initialized = true;
+
+    await this.service.seed();
+
+    this.initialized = true;
+  }
+}
+
+export default RoleModule;

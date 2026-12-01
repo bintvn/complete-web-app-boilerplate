@@ -1,6 +1,7 @@
 import type { Repository } from 'typeorm';
 import type { PostEntity } from './entities/post.entity.js';
 import { BaseService } from '../../core/base.service.js';
+import type { UpdatePostInput } from '@complete-web-app-boilerplate/shared/modules/post';
 
 const relations = { categoryPosts: { category: true } };
 
@@ -10,6 +11,10 @@ export default class PostService extends BaseService<
 > {
   name = 'post';
 
+  constructor(readonly repository: Repository<PostEntity>) {
+    super(repository);
+  }
+
   getAllWithRelations() {
     return this.getAll({ relations });
   }
@@ -18,7 +23,7 @@ export default class PostService extends BaseService<
     return this.repository.findOne({ where: { id }, relations });
   }
 
-  constructor(readonly repository: Repository<PostEntity>) {
-    super(repository);
+  update(id: PostEntity['id'], newData: UpdatePostInput) {
+    return this.repository.update(id, newData);
   }
 }

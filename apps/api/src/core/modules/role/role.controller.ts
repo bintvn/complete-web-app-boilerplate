@@ -1,31 +1,29 @@
 import type { Request, Response } from 'express';
 import type RoleService from './role.service.js';
 import {
-  createRoleSchema,
+  roleBaseSchema,
   roleResponseSchema,
-  updateRoleSchema,
+  type CreateRole,
+  type UpdateRole,
 } from '@complete-web-app-boilerplate/shared/core/modules/role';
-import { parseBody, parsePatchId } from '../../validation.js';
 
-import {
-  serializeRelationDates,
-  toResponse,
-} from '../../response-serializer.js';
-import type { RoleEntity } from './entities/role.entity.js';
+import { toResponse } from '../../response-serializer.js';
+import BaseController from '../../base.controller.js';
+import type z from 'zod';
 
-function serializeRole(value: RoleEntity) {
-  return toResponse(roleResponseSchema, serializeRelationDates(value));
-}
-
-export default class RoleController {
+export default class RoleController extends BaseController<RoleService> {
   readonly name = 'role';
 
-  constructor(private readonly service: RoleService) {}
+  constructor(protected readonly service: RoleService) {
+    super(service);
+  }
 
   getAll = async (_request: Request, response: Response) => {
     const roles = await this.service.getAll();
 
-    response.json({ data: roles.map(serializeRole) });
+    response.json({
+      data: roles.map((role) => toResponse(roleBaseSchema, role)),
+    });
   };
 
   get = async (request: Request<{ id: string }>, response: Response) => {
@@ -34,22 +32,26 @@ export default class RoleController {
     if (!role)
       throw new Error(`${this.name} with ID ${request.params.id} not found`);
 
-    response.json({ data: serializeRole(role) });
+    response.json({ data: toResponse(roleResponseSchema, role) });
   };
 
-  create = async (request: Request, response: Response) => {
-    const data = parseBody(createRoleSchema, request.body);
-    const role = await this.service.create(data);
+  create = (schema: z.ZodType<CreateRole>) => {
+    return async (request: Request, response: Response) => {
+      const data = this.parseBody(schema, request.body);
+      const role = await this.service.create(data);
 
-    response.status(201).json({ data: serializeRole(role) });
+      response.status(201).json({ data: toResponse(roleResponseSchema, role) });
+    };
   };
 
-  update = async (request: Request<{ id: string }>, response: Response) => {
-    const id = parsePatchId(request.params.id);
-    const data = parseBody(updateRoleSchema, request.body);
-    await this.service.update(id, data);
+  update = (schema: z.ZodType<UpdateRole>) => {
+    return async (request: Request<{ id: string }>, response: Response) => {
+      const id = this.parsePatchId(request.params.id);
+      const data = this.parseBody(schema, request.body);
+      await this.service.update(id, data);
 
-    response.status(204).send();
+      response.status(204).send();
+    };
   };
 
   delete = async (request: Request<{ id: string }>, response: Response) => {

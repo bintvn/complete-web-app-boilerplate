@@ -1,13 +1,10 @@
 import { z } from 'zod';
 import { baseSchema } from '../../core/base.schema.js';
 import {
-  categoryBaseSchema,
-  CategorySchema,
-} from '../category/fields.schema.js';
-import {
   userBaseSchema,
-  UserBaseSchema,
-} from '../../core/modules/user/user.schema.js';
+  type UserBaseSchema,
+} from '../../core/modules/user/schema.js';
+import { categoryBaseSchema, CategorySchema } from '../category/schema.js';
 
 export const postBaseSchema = baseSchema
   .extend({
@@ -41,8 +38,5 @@ export const createPostSchema = z.strictObject({
   categories: z.array(z.uuid()).optional(),
 });
 export const updatePostSchema = createPostSchema.partial();
-export type CreatePost = z.infer<typeof createPostSchema>;
-export type UpdatePost = z.infer<typeof updatePostSchema>;
-
-export const postResponseSchema = postSchema;
-export type PostResponse = z.infer<typeof postResponseSchema>;
+export type CreatePostInput = z.infer<typeof createPostSchema>;
+export type UpdatePostInput = z.infer<typeof updatePostSchema>;

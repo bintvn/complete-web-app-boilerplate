@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { commonSchema } from '../../common.schema.js';
 import { baseSchema } from '../../base.schema.js';
-import { userBaseSchema, UserBaseSchema } from '../user/user.schema.js';
+import { userBaseSchema, type UserBaseSchema } from '../user/schema.js';
 
 const { name, slug, description } = commonSchema;
 export const roleBaseSchema = baseSchema

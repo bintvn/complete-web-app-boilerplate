@@ -1,5 +1,9 @@
 import type { CorsOptions } from 'cors';
+import type { CoreContainer } from '../bootstrap.js';
+import type { AppContainer } from '../../bootstrap.js';
+import type { MailModuleOptions } from '../modules/mail/index.js';
 
+export type MainContainer = CoreContainer & AppContainer;
 export type DeepPartial<T> = {
   [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
 };
@@ -37,6 +41,11 @@ export interface AppConfig {
     expiresInSeconds: number;
   };
   auth: {
+    /**
+     * @type {string}
+     * @default admin
+     */
+    adminRoleSlug: string;
     /**
      * @type {string}
      * @default secret
@@ -140,38 +149,7 @@ export interface AppConfig {
      */
     password: string;
   };
-  smtp: {
-    /**
-     * @type {string | undefined}
-     * @default undefined
-     */
-    host: string | undefined;
-    /**
-     * @type {number | undefined}
-     * @default undefined
-     */
-    port: number | undefined;
-    /**
-     * @type {boolean}
-     * @default false
-     */
-    secure: boolean;
-    /**
-     * @type {string | undefined}
-     * @default undefined
-     */
-    fromEmail: string | undefined;
-    /**
-     * @type {string | undefined}
-     * @default undefined
-     */
-    username: string | undefined;
-    /**
-     * @type {string | undefined}
-     * @default
-     */
-    password: string | undefined;
-  };
+  smtp: MailModuleOptions['smtp'];
 }
 
 export type ConfigCallback = (config: AppConfig) => DeepPartial<AppConfig>;

@@ -9,8 +9,9 @@ import {
   type QueryDeepPartialEntity,
   type Repository,
 } from 'typeorm';
-import { NotFoundError } from './errors.js';
+import { AppError, NotFoundError } from './errors.js';
 import type { IBaseEntity } from './base.entity.js';
+import z from 'zod';
 
 export abstract class BaseService<
   TEntity extends IBaseEntity,
@@ -19,7 +20,7 @@ export abstract class BaseService<
   abstract readonly name: string;
   protected readonly manager: EntityManager;
 
-  constructor(protected readonly repository: TRepository) {
+  constructor(readonly repository: TRepository) {
     this.manager = repository.manager;
   }
 
@@ -80,18 +81,16 @@ export abstract class BaseService<
       ? manager.getRepository(this.repository.target)
       : this.repository;
 
-    if (Object.keys(newData).length > 0) {
-      const payload = {
-        updatedAt: new Date(),
-        ...newData,
-      } as QueryDeepPartialEntity<TEntity>;
-
-      await repository.update(id, payload);
-
-      return true;
+    if (!Object.keys(newData).length) {
+      throw new AppError('Fields to update are empty', 400);
     }
 
-    return false;
+    const payload = {
+      updatedAt: new Date(),
+      ...newData,
+    } as QueryDeepPartialEntity<TEntity>;
+
+    return await repository.update(id, payload);
   }
 
   async delete(id: TEntity['id'], manager?: EntityManager) {
@@ -148,5 +147,18 @@ export abstract class BaseService<
       .split('-')
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ');
+  }
+
+  protected parseSchema<TSchema extends z.ZodType>(
+    schema: TSchema,
+    data: unknown
+  ): z.infer<TSchema> {
+    const result = schema.safeParse(data);
+
+    if (!result.success) {
+      throw new Error(`Validation failed: ${z.prettifyError(result.error)}`);
+    }
+
+    return result.data;
   }
 }

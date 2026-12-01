@@ -4,7 +4,6 @@ import createApp from '../app.js';
 import { dbMain as dataSource } from '../index.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import createAuthMiddleware from '../middlewares/auth.middleware.js';
 import createCoreContainer from '../bootstrap.js';
 import createAppContainer from '../../bootstrap.js';
 import createRouter from '../router.js';
@@ -12,14 +11,8 @@ import createRouter from '../router.js';
 /** Builds the application registry and writes its OpenAPI document without starting the server. */
 function generateOpenapiDocument() {
   const dbMain = dataSource(appConfig);
-  const authMiddleware = createAuthMiddleware(appConfig, dbMain);
-  const coreContainer = createCoreContainer(appConfig, dbMain, authMiddleware);
-  const appContainer = createAppContainer(
-    appConfig,
-    dbMain,
-    coreContainer.openapiModule,
-    authMiddleware
-  );
+  const coreContainer = createCoreContainer(appConfig, dbMain);
+  const appContainer = createAppContainer(appConfig, dbMain);
   const router = createRouter(coreContainer, appContainer);
   const { container } = createApp(appConfig, router, {
     coreContainer,

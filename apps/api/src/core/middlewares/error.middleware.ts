@@ -9,7 +9,7 @@ import {
   isAppError,
 } from '../errors.js';
 import { ZodError } from 'zod';
-import type { BearerAuthLocals } from './auth.middleware.js';
+import type { BearerAuthLocals } from '../types/auth.types.js';
 
 function normalizeError(error: unknown) {
   if (

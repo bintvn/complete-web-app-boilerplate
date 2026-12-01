@@ -1,29 +1,19 @@
 import { DataSource } from 'typeorm';
-import { createPostModule } from './modules/post/index.js';
-import createCategoryModule from './modules/category/index.js';
 import type { AppConfig } from './core/types/app.types.js';
-import type { AuthMiddleware } from './core/middlewares/auth.middleware.js';
-import type { OpenapiModule } from './core/modules/openapi/index.js';
+import CategoryModule from './modules/category/index.js';
+import PostModule from './modules/post/index.js';
 
 export type AppContainer = ReturnType<typeof createAppContainer>;
 
-const createAppContainer = (
-  _config: AppConfig,
-  dataSource: DataSource,
-  openapiModule: OpenapiModule,
-  authMiddleware: AuthMiddleware
-) => {
-  const categoryModule = createCategoryModule(
+const createAppContainer = (_config: AppConfig, dataSource: DataSource) => {
+  const categoryModule = new CategoryModule({
     dataSource,
-    openapiModule,
-    authMiddleware
-  );
-  const postModule = createPostModule(
+    routePath: '/category',
+  });
+  const postModule = new PostModule({
     dataSource,
-    openapiModule,
-    authMiddleware
-  );
-
+    routePath: '/post',
+  });
   return {
     postModule,
     categoryModule,

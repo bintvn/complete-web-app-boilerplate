@@ -17,13 +17,3 @@ export interface Module<
   router?: Router;
   controller?: unknown;
 }
-
-export type ModuleRoute = {
-  name: string;
-  code: string;
-  routePath: string;
-  routes: {
-    routePath: string;
-    methods: string[];
-  }[];
-};

@@ -1,64 +1,48 @@
 import type { DataSource } from 'typeorm';
-import createAccessControlModule from './modules/access-control/index.js';
-import createAuthModule from './modules/auth/index.js';
-import createEmailModule from './modules/mail/index.js';
-import createModuleModule from './modules/modules/index.js';
-import createRoleModule from './modules/role/index.js';
-import createSessionModule from './modules/session/index.js';
-import createUserModule from './modules/user/index.js';
-import createVerificationModule from './modules/verification/index.js';
+import AccessControlModule from './modules/access-control/index.js';
 import type { AppConfig } from './types/app.types.js';
-import type { AuthMiddleware } from './middlewares/auth.middleware.js';
 import createOpenapiModule from './modules/openapi/index.js';
-import createIndexModule from './modules/index/index.js';
+import RoleModule from './modules/role/index.js';
+import AuthModule from './modules/auth/index.js';
+import IndexModule from './modules/index/index.js';
+import MailModule from './modules/mail/index.js';
+import UserModule from './modules/user/index.js';
 
 export type CoreContainer = ReturnType<typeof createCoreContainer>;
 
-const createCoreContainer = (
-  config: AppConfig,
-  dataSource: DataSource,
-  authMiddleware: AuthMiddleware
-) => {
+const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const openapiModule = createOpenapiModule(config);
-  const indexModule = createIndexModule(openapiModule.service);
-  const accessControlModule = createAccessControlModule(
+  const indexModule = new IndexModule({
+    routePath: '/',
+    openapiGenerateDocument: openapiModule.service.generateDocument,
+  });
+  const roleModule = new RoleModule({
+    routePath: '/role',
     dataSource,
-    openapiModule,
-    authMiddleware
-  );
-  const emailModule = createEmailModule(config, dataSource);
-  const moduleModule = createModuleModule(
+  });
+  const accessControlModule = new AccessControlModule({
+    routePath: '/access-control',
+    adminRoleSlug: config.auth.adminRoleSlug,
     dataSource,
-    openapiModule,
-    authMiddleware
-  );
-  const roleModule = createRoleModule(
+    roleService: roleModule.service,
+  });
+  const emailModule = new MailModule({
     dataSource,
-    openapiModule,
-    authMiddleware
-  );
-  const sessionModule = createSessionModule(dataSource);
-  const verificationModule = createVerificationModule(config, dataSource);
-  const userModule = createUserModule(
+    smtp: config.smtp,
+  });
+  const userModule = new UserModule({
     dataSource,
-    {
-      roleService: roleModule.service,
-    },
-    openapiModule,
-    authMiddleware
-  );
-  const authModule = createAuthModule(
-    config,
-    {
-      mailService: emailModule.service,
-      roleService: roleModule.service,
-      sessionService: sessionModule.service,
-      userService: userModule.service,
-      verificationService: verificationModule.service,
-    },
-    openapiModule,
-    authMiddleware
-  );
+    roleService: roleModule.service,
+    routePath: '/user',
+  });
+  const authModule = new AuthModule({
+    dataSource,
+    routePath: '/auth',
+    config: config.auth,
+    mailService: emailModule.service,
+    userService: userModule.service,
+    roleService: roleModule.service,
+  });
 
   return {
     openapiModule,
@@ -66,11 +50,8 @@ const createCoreContainer = (
     accessControlModule,
     authModule,
     emailModule,
-    moduleModule,
     roleModule,
     userModule,
-    sessionModule,
-    verificationModule,
   };
 };
 
