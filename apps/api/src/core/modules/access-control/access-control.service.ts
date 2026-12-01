@@ -154,11 +154,13 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       }
 
       const moduleRepository = manager.getRepository(ModuleEntity);
-      const existingModules = await moduleRepository.find();
+      const existingModules = await moduleRepository.find({
+        withDeleted: true,
+      });
       const existingByCode = new Map(existingModules.map((m) => [m.code, m]));
 
       const codesToDelete = existingModules
-        .filter((m) => !moduleCodesSet.has(m.code))
+        .filter((m) => !m.deletedAt && !moduleCodesSet.has(m.code))
         .map((m) => m.code);
 
       if (codesToDelete.length > 0) {
@@ -172,24 +174,16 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       }
 
       const modulesToSave = modules
-        .filter((module) => module.routePath)
-        .map((module) => {
-          const existing = existingByCode.get(module.name);
-
-          if (existing) {
-            return moduleRepository.merge(existing, {
-              code: module.name,
-              routePath: module.routePath,
-              name: kebabCaseToTitle(module.name),
-            });
-          }
-
-          return moduleRepository.create({
+        .filter(
+          (module) => module.routePath && !existingByCode.has(module.name)
+        )
+        .map((module) =>
+          moduleRepository.create({
             code: module.name,
             routePath: module.routePath,
             name: kebabCaseToTitle(module.name),
-          });
-        });
+          })
+        );
 
       if (modulesToSave.length > 0) {
         const results = await moduleRepository.save(modulesToSave);

@@ -45,6 +45,7 @@ import type {
   ChangeEmailInput,
   ChangePasswordInput,
   ClientMetadata,
+  ClientMetadataSchema,
   RegisterInput,
   SessionInfo,
   SignInInput,
@@ -156,7 +157,10 @@ export class AuthService extends CoreBaseService {
   }
 
   /** Authenticates credentials and refuses to create a session for disabled accounts. */
-  public async signin(input: SignInInput): Promise<AuthTokensSchema> {
+  public async signin(
+    input: SignInInput,
+    metadata: ClientMetadataSchema
+  ): Promise<AuthTokensSchema> {
     const normalizedEmail = this.normalizeEmail(input.email);
 
     return this.userService.repository.manager.transaction(async (manager) => {
@@ -214,7 +218,7 @@ export class AuthService extends CoreBaseService {
         roles: this.extractRoles(user),
       };
 
-      return this.createSessionAndTokens(authUser, manager, input.metadata);
+      return this.createSessionAndTokens(authUser, manager, metadata);
     });
   }
 

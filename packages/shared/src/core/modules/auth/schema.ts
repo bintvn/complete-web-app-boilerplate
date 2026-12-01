@@ -14,11 +14,10 @@ export const clientMetadataSchema = z.object({
   ipAddress: z.string().nullable().optional(),
   userAgent: z.string().nullable().optional(),
 });
-
+export type ClientMetadataSchema = z.infer<typeof clientMetadataSchema>;
 export const signInSchema = z.object({
   email: z.email(),
   password,
-  metadata: clientMetadataSchema.optional(),
 });
 
 export const resendEmailVerificationSchema = z.object({

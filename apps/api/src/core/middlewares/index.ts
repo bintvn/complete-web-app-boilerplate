@@ -3,6 +3,8 @@ import { REDIRECT_TRAILING_SLASH } from '../constants.js';
 
 export default function createMiddlewares() {
   return (request: Request, response: Response, next: NextFunction) => {
+    response.set('X-Powered-By', 'bintvn.com');
+
     if (
       REDIRECT_TRAILING_SLASH &&
       request.path.endsWith('/') &&

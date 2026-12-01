@@ -56,10 +56,12 @@ export class AuthController extends BaseController {
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
       const parsed = schema.input.parse(req.body);
-      const result = await this.authService.signin({
-        ...parsed,
-        metadata: this.extractMetadata(req),
-      });
+      const result = await this.authService.signin(
+        {
+          ...parsed,
+        },
+        this.extractMetadata(req)
+      );
 
       res.status(200).json(toResponse(schema.response, result));
     };
