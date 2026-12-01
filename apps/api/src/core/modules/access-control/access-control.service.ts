@@ -4,7 +4,10 @@ import { ModuleEntity, type AccessControlEntity } from './entities/index.js';
 import type RoleService from '../role/role.service.js';
 import type { MainContainer } from '../../types/app.types.js';
 import type { Response, NextFunction } from 'express';
-import type { CreateAccessControl } from '@complete-web-app-boilerplate/shared/core/modules/access-control';
+import type {
+  CreateAccessControl,
+  UpdateAccessControl,
+} from '@complete-web-app-boilerplate/shared/core/modules/access-control';
 import { AuthError, ForbiddenError } from '../../errors.js';
 import type {
   AuthenticatedRequest,
@@ -18,11 +21,6 @@ export type AccessControlOptions = {
 
 export type AccessControlServiceDependencies = {
   roleService: RoleService;
-};
-
-type ExpressRouteInfo = {
-  path: string;
-  methods?: Record<string, boolean>;
 };
 
 export default class AccessControlService extends BaseService<AccessControlEntity> {
@@ -58,6 +56,15 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       });
 
       return await accessControlRepository.save(accessControl);
+    });
+  }
+
+  async updateAccessControl(id: string, data: UpdateAccessControl) {
+    const { roleId, moduleId, ...permissions } = data;
+    return this.update(id, {
+      ...permissions,
+      ...(roleId !== undefined && { role: { id: roleId } }),
+      ...(moduleId !== undefined && { module: { id: moduleId } }),
     });
   }
 
@@ -192,7 +199,10 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     });
   }
 
-  middleware(accessRole?: string) {
+  middleware(
+    route: { moduleCode: string; routePath: string },
+    accessRole?: string
+  ) {
     return async (
       request: AuthenticatedRequest,
       response: Response<unknown, BearerAuthLocals>,
@@ -221,16 +231,20 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           return;
         }
 
-        if (this.isOwnAccountRoute(request)) {
+        if (
+          this.isOwnAccountRoute(
+            request.method,
+            route.moduleCode,
+            route.routePath
+          )
+        ) {
           next();
 
           return;
         }
 
         const permission = this.permissionForMethod(request.method);
-        const matchedRoute = this.extractRouteInfo(request.route);
-
-        if (!permission || !matchedRoute || roleSlugs.length === 0) {
+        if (!permission || roleSlugs.length === 0) {
           next(
             new ForbiddenError(
               'Access denied. You do not have access to this resource.'
@@ -244,29 +258,19 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           .getRepository(ModuleEntity)
           .find({
             where: {
-              routePath: request.baseUrl,
+              code: route.moduleCode,
               disabled: false,
               deletedAt: IsNull(),
             },
           });
 
         const module = modules.length === 1 ? modules[0] : undefined;
-        const normalizedMethod =
-          request.method.toUpperCase() === 'HEAD'
-            ? 'get'
-            : request.method.toLowerCase();
-
-        const isMethodRegistered = Boolean(
-          matchedRoute.methods?.[normalizedMethod] || matchedRoute.methods?._all
-        );
-
-        if (!module || !isMethodRegistered) {
+        if (!module) {
           next(
             new ForbiddenError(
               'Access denied. You do not have access to this resource.'
             )
           );
-
           return;
         }
 
@@ -300,41 +304,12 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     };
   }
 
-  private extractRouteInfo(route: unknown): ExpressRouteInfo | null {
-    if (
-      typeof route !== 'object' ||
-      route === null ||
-      !('path' in route) ||
-      typeof route.path !== 'string'
-    ) {
-      return null;
-    }
-
-    const methods =
-      'methods' in route &&
-      typeof route.methods === 'object' &&
-      route.methods !== null
-        ? (route.methods as Record<string, boolean>)
-        : undefined;
-
-    return {
-      path: route.path,
-      methods,
-    };
-  }
-
-  private isOwnAccountRoute(req: AuthenticatedRequest): boolean {
-    if (req.baseUrl !== '/auth') return false;
-
-    const route: unknown = req.route;
-
-    if (
-      typeof route !== 'object' ||
-      route === null ||
-      !('path' in route) ||
-      typeof route.path !== 'string'
-    )
-      return false;
+  private isOwnAccountRoute(
+    method: string,
+    moduleCode: string,
+    routePath: string
+  ): boolean {
+    if (moduleCode !== 'auth') return false;
 
     const routes = new Set([
       'GET /me',
@@ -348,10 +323,13 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       'POST /change-email/verify',
     ]);
 
-    const method =
-      req.method.toUpperCase() === 'HEAD' ? 'GET' : req.method.toUpperCase();
-
-    return routes.has(`${method} ${route.path}`);
+    const normalizedMethod =
+      method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase();
+    const normalizedPath = routePath.replace(
+      /\{([A-Za-z_][A-Za-z0-9_]*)\}/g,
+      ':$1'
+    );
+    return routes.has(`${normalizedMethod} ${normalizedPath}`);
   }
 
   private permissionForMethod(

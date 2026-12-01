@@ -15,8 +15,10 @@ const createRouter = (
   const mountedPaths = new Set<string>();
   const mountedNames = new Set<string>();
   const authMiddleware = coreContainer.authModule.service.middleware;
+  const accessControl = coreContainer.accessControlModule.service;
 
   const mountRoutes = (module: {
+    name: string;
     routePath?: string;
     router?: Router | ReturnType<typeof ExpressRouter>;
   }) => {
@@ -26,10 +28,21 @@ const createRouter = (
 
     if (module.router instanceof Router) {
       for (const route of module.router.routes) {
-        const path = normalizePath(`${routePath}/${route.path}`);
+        const path = normalizePath(`${routePath}/${route.path}`).replace(
+          /\{([A-Za-z_][A-Za-z0-9_]*)\}/g,
+          ':$1'
+        );
 
         if (route.protected) {
-          router[route.method](path, authMiddleware, route.handler);
+          router[route.method](
+            path,
+            authMiddleware,
+            accessControl.middleware({
+              moduleCode: module.name,
+              routePath: route.path,
+            }),
+            route.handler
+          );
         } else {
           router[route.method](path, route.handler);
         }

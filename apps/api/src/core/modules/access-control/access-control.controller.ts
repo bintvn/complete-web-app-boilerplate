@@ -20,17 +20,33 @@ export default class AccessControlController extends BaseController {
   }
 
   getAll = async (_request: Request, response: Response) => {
-    const accessControls = await this.service.getAll();
+    const accessControls = await this.service.getAll({
+      relations: { role: true, module: true },
+    });
 
     response.json({
       data: accessControls.map((accessControl) =>
-        toResponse(accessControlBaseSchema, accessControl)
+        toResponse(accessControlBaseSchema, {
+          id: accessControl.id,
+          createdAt: accessControl.createdAt,
+          updatedAt: accessControl.updatedAt,
+          disabled: accessControl.disabled,
+          canRead: accessControl.canRead,
+          canCreate: accessControl.canCreate,
+          canUpdate: accessControl.canUpdate,
+          canDelete: accessControl.canDelete,
+          roleId: accessControl.role?.id,
+          moduleId: accessControl.module?.id,
+        })
       ),
     });
   };
 
   get = async (request: Request<{ id: string }>, response: Response) => {
-    const accessControl = await this.service.get(request.params.id);
+    const accessControl = await this.service.repository.findOne({
+      where: { id: request.params.id },
+      relations: { role: true, module: true },
+    });
 
     if (!accessControl)
       throw new Error(`${this.name} with ID ${request.params.id} not found`);
@@ -55,7 +71,7 @@ export default class AccessControlController extends BaseController {
     return async (request: Request<{ id: string }>, response: Response) => {
       const id = parsePatchId(request.params.id);
       const data = parseBody(schema, request.body);
-      await this.service.update(id, data);
+      await this.service.updateAccessControl(id, data);
 
       response.status(204).send();
     };

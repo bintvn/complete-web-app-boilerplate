@@ -174,12 +174,11 @@ import { ${camelName}RoutePath, register${pascalName}OpenApi } from './${name}.o
   update${pascalName}Schema,
 } from '@complete-web-app-boilerplate/shared/modules/${name}';
 import type OpenapiService from '../../core/modules/openapi/openapi.service.js';
-import { registerCrudOpenApi } from '../../core/modules/openapi/register-crud.openapi.js';
 
 export const ${camelName}RoutePath = '${routePath}';
 
 export function register${pascalName}OpenApi(service: OpenapiService) {
-  registerCrudOpenApi(service, {
+  service.registerCrudOpenApi({
     routePath: ${camelName}RoutePath,
     resource: '${name}',
     tag: '${parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')}s',
