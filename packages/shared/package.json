@@ -14,17 +14,18 @@
       "import": "./dist/core/validation.schema.js"
     },
     "./core/modules/*": {
-      "types": "./dist/core/modules/*/schema.d.ts",
-      "import": "./dist/core/modules/*/schema.js"
+      "types": "./dist/core/modules/*/index.d.ts",
+      "import": "./dist/core/modules/*/index.js"
     },
     "./modules/*": {
-      "types": "./dist/modules/*/schema.d.ts",
-      "import": "./dist/modules/*/schema.js"
+      "types": "./dist/modules/*/index.d.ts",
+      "import": "./dist/modules/*/index.js"
     }
   },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
+    "clean:dist": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "lint": "eslint src",
     "format": "prettier . --write --ignore-path ../../.prettierignore",
     "typecheck": "tsc --noEmit"
