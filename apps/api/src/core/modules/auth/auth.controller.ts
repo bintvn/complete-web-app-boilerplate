@@ -21,10 +21,10 @@ import {
   type VerifyEmailInput,
   type ResendEmailVerificationInput,
   type SessionInfo,
+  type AuthMe,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import BaseController from '../../base.controller.js';
 import type z from 'zod';
-import type { UserBaseSchema } from '@complete-web-app-boilerplate/shared/core/modules/user';
 import type { AuthenticatedRequest } from '../../types/auth.types.js';
 
 export class AuthController extends BaseController {
@@ -83,7 +83,7 @@ export class AuthController extends BaseController {
     };
   };
 
-  public me = (schema: { response: z.ZodType<UserBaseSchema> }) => {
+  public me = (schema: { response: z.ZodType<AuthMe> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       const data = await this.authService.me(auth.sub);

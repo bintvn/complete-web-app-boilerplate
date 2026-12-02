@@ -8,6 +8,7 @@ import type { BaseModuleOptions } from '../../base.module.js';
 import BaseModule from '../../base.module.js';
 import Router from '../../route.js';
 import {
+  authMeSchema,
   authMessageResponseSchema,
   authSuccessSchema,
   authTokenResponseSchema,
@@ -68,6 +69,7 @@ export default class AuthModule extends BaseModule {
     passwordResetTokenResponseSchema,
     authTokenResponseSchema,
     sessionInfoSchema,
+    authMeSchema,
   };
   public readonly entities = {
     SessionEntity: SessionEntity,
@@ -364,7 +366,7 @@ export default class AuthModule extends BaseModule {
       path: '/me',
       method: 'get',
       handler: this.controller.me({
-        response: options.userSchema.userBaseSchema,
+        response: this.schema.authMeSchema,
       }),
       summary: 'Get the current user',
       operationId: `auth:me`,
@@ -373,7 +375,7 @@ export default class AuthModule extends BaseModule {
           description: `Current user.`,
           content: {
             'application/json': {
-              schema: options.userSchema.userBaseSchema,
+              schema: this.schema.authMeSchema,
             },
           },
         },
