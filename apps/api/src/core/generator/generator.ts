@@ -333,26 +333,37 @@ export default class ${controller} extends ControllerBase<${service}> {
 
   getAll = (schema: { response: z.ZodType<${pascalName}BaseSchema> }) => async (_request: Request, response: Response) => {
     const records = await this.service.getAll();
+
     response.json(records.map((record) => toResponse(schema.response, record)));
   };
+
   get = (schema: { response: z.ZodType<${pascalName}Schema> }) => async (request: Request<{ id: string }>, response: Response) => {
     const record = await this.service.get(request.params.id);
+
     if (!record) throw new NotFoundError(\`\${this.name} with ID \${request.params.id} not found\`);
+
     response.json(toResponse(schema.response, record));
   };
+
   create = (schema: { input: z.ZodType<Create${pascalName}Input>; response: z.ZodType<${pascalName}Schema> }) => async (request: Request, response: Response) => {
     const data = parseBody(schema.input, request.body);
     const record = await this.service.create(data);
+
     response.status(201).json(toResponse(schema.response, record));
   };
+
   update = (schema: { input: z.ZodType<Update${pascalName}Input> }) => async (request: Request<{ id: string }>, response: Response) => {
     const id = parsePatchId(request.params.id);
     const data = parseBody(schema.input, request.body);
+
     await this.service.update(id, data);
+
     response.status(204).send();
   };
+
   delete = async (request: Request<{ id: string }>, response: Response) => {
     await this.service.delete(request.params.id);
+
     response.status(204).send();
   };
 }
@@ -366,6 +377,10 @@ export default class ${controller} extends ControllerBase<${service}> {
     ])
   );
   files.set(join(sharedModuleDirectory, 'schema.ts'), sharedSchema);
+  files.set(
+    join(sharedModuleDirectory, 'index.ts'),
+    `export * from './schema.js';\n`
+  );
 
   const createdDirectories: string[] = [];
   const createdFiles: string[] = [];
