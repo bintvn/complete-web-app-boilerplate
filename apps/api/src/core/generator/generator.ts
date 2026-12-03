@@ -297,10 +297,10 @@ export default class ${pascalName}Module extends ModuleBase<
     'index.ts': moduleIndex,
     'entities/index.ts': `export { ${entity} } from './${name}.entity.js';\n`,
     [`entities/${name}.entity.ts`]: `import { Column, Entity } from 'typeorm';
-import { BaseEntity as EntityBase } from '../../../core/base.entity.js';
+import { BaseEntity } from '../../../core/base.entity.js';
 
 @Entity('${table}')
-export class ${entity} extends EntityBase {
+export class ${entity} extends BaseEntity {
   @Column({ name: 'name', type: 'varchar', length: 255 })
   name: string;
 }
