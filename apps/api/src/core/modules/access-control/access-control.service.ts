@@ -1,5 +1,11 @@
 import { BaseService } from '../../base.service.js';
-import { EntityManager, In, IsNull, type Repository } from 'typeorm';
+import {
+  EntityManager,
+  In,
+  IsNull,
+  type FindManyOptions,
+  type Repository,
+} from 'typeorm';
 import type RoleService from '../role/role.service.js';
 import type { MainContainer } from '../../types/app.types.js';
 import type { Response, NextFunction } from 'express';
@@ -17,6 +23,7 @@ import type AccessControlModule from './index.js';
 import type { AccessControlEntity } from './entities/access-control.entity.js';
 import type { ModuleEntity } from './entities/module.entity.js';
 import type { ModuleRouteEntity } from './entities/module-route.entity.js';
+import type { RoleEntity } from '../role/entities/index.js';
 
 export type AccessControlOptions = {
   adminRoleSlug: string;
@@ -30,6 +37,10 @@ export type AccessControlServiceDependencies = {
 export default class AccessControlService extends BaseService<AccessControlEntity> {
   name = 'access-control';
   public modules: (ModuleEntity & { routes: ModuleRouteEntity[] })[] = [];
+  public accessControls: (AccessControlEntity & {
+    role: RoleEntity;
+    module: ModuleEntity;
+  })[] = [];
 
   constructor(
     readonly repository: Repository<AccessControlEntity>,
@@ -87,6 +98,41 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     this.modules = await this.getModules(entityManager);
 
     return modules as (ModuleEntity & { routes: ModuleRouteEntity[] })[];
+  }
+
+  async getAll(
+    options?: FindManyOptions<AccessControlEntity>,
+    entityManager?: EntityManager
+  ): Promise<
+    (AccessControlEntity & {
+      role: RoleEntity;
+      module: ModuleEntity;
+    })[]
+  > {
+    const manager = entityManager || this.manager;
+
+    const accessControlRepository = manager.getRepository(
+      this.repository.target
+    );
+
+    const accessControls = await accessControlRepository.find({
+      ...options,
+      relations: {
+        role: true,
+        module: true,
+        ...(typeof options?.relations === 'object' &&
+        !Array.isArray(options.relations)
+          ? options.relations
+          : {}),
+      },
+    });
+
+    this.accessControls = accessControls as (AccessControlEntity & {
+      role: RoleEntity;
+      module: ModuleEntity;
+    })[];
+
+    return this.accessControls;
   }
 
   seed(entityManager?: EntityManager) {
@@ -163,6 +209,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       }
 
       await this.getModules(entityManager);
+      await this.getAll(undefined, entityManager);
     });
   }
 
