@@ -1,6 +1,5 @@
 import { BaseService } from '../../base.service.js';
 import { EntityManager, In, IsNull, type Repository } from 'typeorm';
-import type { ModuleEntity, AccessControlEntity } from './entities/index.js';
 import type RoleService from '../role/role.service.js';
 import type { MainContainer } from '../../types/app.types.js';
 import type { Response, NextFunction } from 'express';
@@ -14,6 +13,8 @@ import type {
   BearerAuthLocals,
 } from '../../types/auth.types.js';
 import { kebabCaseToTitle } from '../../utils/helper.js';
+import type AccessControlModule from './index.js';
+import type { AccessControlEntity } from './entities/access-control.entity.js';
 
 export type AccessControlOptions = {
   adminRoleSlug: string;
@@ -21,7 +22,7 @@ export type AccessControlOptions = {
 
 export type AccessControlServiceDependencies = {
   roleService: RoleService;
-  moduleEntity: typeof ModuleEntity;
+  entities: AccessControlModule['entities'];
 };
 
 export default class AccessControlService extends BaseService<AccessControlEntity> {
@@ -77,7 +78,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         this.repository.target
       );
       const moduleRepository = manager.getRepository(
-        this.dependencies.moduleEntity
+        this.dependencies.entities.ModuleEntity
       );
       const [accessControls, roles, modules] = await Promise.all([
         accessControlRepository.find({
@@ -156,8 +157,24 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         throw new Error('Duplicate module code in registered routes');
       }
 
+      for (const module of modules) {
+        const routeKeys = new Set<string>();
+        for (const route of module.router?.routes ?? []) {
+          const key = JSON.stringify([route.method.toUpperCase(), route.path]);
+          if (routeKeys.has(key)) {
+            throw new Error(
+              `Duplicate route in module ${module.name}: ${route.method.toUpperCase()} ${route.path}`
+            );
+          }
+          routeKeys.add(key);
+        }
+      }
+
       const moduleRepository = manager.getRepository(
-        this.dependencies.moduleEntity
+        this.dependencies.entities.ModuleEntity
+      );
+      const moduleRouteRepository = manager.getRepository(
+        this.dependencies.entities.ModuleRouteEntity
       );
       const existingModules = await moduleRepository.find({
         withDeleted: true,
@@ -193,7 +210,60 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       if (modulesToSave.length > 0) {
         const results = await moduleRepository.save(modulesToSave);
 
+        for (const module of results) existingByCode.set(module.code, module);
+
         console.log(`Modules seeded: ${results.length.toString()}`);
+      }
+
+      const existingRoutes = await moduleRouteRepository.find({
+        relations: { module: true },
+        withDeleted: true,
+      });
+      const routesToSave = [];
+      const routeIdsToDelete: string[] = [];
+
+      for (const module of modules) {
+        if (!module.routePath) continue;
+        const storedModule = existingByCode.get(module.name);
+        if (!storedModule) continue;
+
+        const registeredRoutes = module.router?.routes ?? [];
+        const routeKey = (method: string, path: string) =>
+          JSON.stringify([method.toUpperCase(), path]);
+        const registeredKeys = new Set(
+          registeredRoutes.map((route) => routeKey(route.method, route.path))
+        );
+        const storedRoutes = existingRoutes.filter(
+          (route) => route.module?.id === storedModule.id
+        );
+        const storedKeys = new Set(
+          storedRoutes.map((route) => routeKey(route.method, route.path))
+        );
+
+        for (const route of storedRoutes) {
+          if (!registeredKeys.has(routeKey(route.method, route.path))) {
+            routeIdsToDelete.push(route.id);
+          }
+        }
+        for (const route of registeredRoutes) {
+          if (!storedKeys.has(routeKey(route.method, route.path))) {
+            routesToSave.push(
+              moduleRouteRepository.create({
+                module: storedModule,
+                method: route.method.toUpperCase(),
+                path: route.path,
+                protected: true,
+              })
+            );
+          }
+        }
+      }
+
+      if (routeIdsToDelete.length > 0) {
+        await moduleRouteRepository.delete({ id: In(routeIdsToDelete) });
+      }
+      if (routesToSave.length > 0) {
+        await moduleRouteRepository.save(routesToSave);
       }
     });
   }
@@ -255,7 +325,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         }
 
         const modules = await this.repository.manager
-          .getRepository(this.dependencies.moduleEntity)
+          .getRepository(this.dependencies.entities.ModuleEntity)
           .find({
             where: {
               code: route.moduleCode,

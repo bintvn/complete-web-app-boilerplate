@@ -3,7 +3,11 @@ import AccessControlController from './access-control.controller.js';
 import AccessControlService from './access-control.service.js';
 import type RoleService from '../role/role.service.js';
 import BaseModule, { type BaseModuleOptions } from '../../base.module.js';
-import { AccessControlEntity, ModuleEntity } from './entities/index.js';
+import {
+  AccessControlEntity,
+  ModuleEntity,
+  ModuleRouteEntity,
+} from './entities/index.js';
 import Router from '../../route.js';
 import {
   accessControlBaseSchema,
@@ -26,6 +30,7 @@ class AccessControlModule extends BaseModule {
   public readonly entities = {
     AccessControlEntity,
     ModuleEntity,
+    ModuleRouteEntity,
   };
   public readonly service: AccessControlService;
   public readonly controller: AccessControlController;
@@ -53,7 +58,7 @@ class AccessControlModule extends BaseModule {
       },
       {
         roleService: this.options.roleService,
-        moduleEntity: this.entities.ModuleEntity,
+        entities: this.entities,
       }
     );
     this.controller = new AccessControlController(this.service);

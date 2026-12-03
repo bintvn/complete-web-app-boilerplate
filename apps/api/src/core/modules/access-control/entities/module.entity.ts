@@ -1,6 +1,7 @@
 import { Column, Entity, Index, OneToMany, type Relation } from 'typeorm';
 import { BaseEntity } from '../../../base.entity.js';
 import { AccessControlEntity } from './access-control.entity.js';
+import { ModuleRouteEntity } from './module-route.entity.js';
 
 @Entity('core__module')
 @Index('UQ_core__module_code', ['code'], { unique: true })
@@ -36,4 +37,7 @@ export class ModuleEntity extends BaseEntity {
 
   @OneToMany(() => AccessControlEntity, (accessControl) => accessControl.module)
   moduleAccesses?: Relation<AccessControlEntity[]>;
+
+  @OneToMany(() => ModuleRouteEntity, (moduleRoute) => moduleRoute.module)
+  routes?: Relation<ModuleRouteEntity[]>;
 }
