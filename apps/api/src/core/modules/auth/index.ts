@@ -335,8 +335,8 @@ export default class AuthModule extends BaseModule {
         input: this.schema.verifyPasswordResetSchema,
         response: this.schema.passwordResetTokenResponseSchema,
       }),
-      summary: 'Request a password reset code',
-      operationId: `auth:request-password-reset`,
+      summary: 'Verify a password reset code',
+      operationId: `auth:verify-password-reset`,
       request: {
         body: {
           required: true,
@@ -348,8 +348,8 @@ export default class AuthModule extends BaseModule {
         },
       },
       responses: {
-        202: {
-          description: `Request accepted.`,
+        200: {
+          description: `Password reset token.`,
           content: {
             'application/json': {
               schema: this.schema.passwordResetTokenResponseSchema,
@@ -611,7 +611,7 @@ export default class AuthModule extends BaseModule {
       },
       responses: {
         200: {
-          description: `Verification code requested.`,
+          description: `Email address updated.`,
           content: {
             'application/json': {
               schema: this.schema.authMessageResponseSchema,

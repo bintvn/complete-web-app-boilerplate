@@ -20,13 +20,13 @@ export class BlockedIPEntity extends BaseEntity {
   })
   ip: string;
 
-  @Column({ type: 'text', nullable: true, default: null })
-  reason: string | null;
-
   @Column({
     name: 'type',
     type: 'enum',
     enum: BlockedIPType,
   })
   type: string;
+
+  @Column({ type: 'text', nullable: true, default: null })
+  reason: string | null;
 }

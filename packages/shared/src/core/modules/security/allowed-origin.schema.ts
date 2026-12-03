@@ -6,8 +6,8 @@ extendZodWithOpenApi(z);
 
 export const allowedOriginBaseSchema = baseSchema
   .extend({
-    origin: z.string(),
     allowed: z.boolean(),
+    origin: z.string(),
   })
   .openapi('AllowedOriginBase');
 export type AllowedOriginBaseSchema = z.infer<typeof allowedOriginBaseSchema>;
@@ -16,8 +16,8 @@ export const allowedOriginSchema = allowedOriginBaseSchema
   .openapi('AllowedOrigin');
 export type AllowedOriginSchema = z.infer<typeof allowedOriginSchema>;
 export const createAllowedOriginSchema = z.strictObject({
-  origin: z.string().trim().min(1).max(255),
   allowed: z.boolean().optional(),
+  origin: z.string().trim().min(1).max(255),
 });
 export const updateAllowedOriginSchema = createAllowedOriginSchema.partial();
 export const lookupAllowedOriginSchema = createAllowedOriginSchema.pick({

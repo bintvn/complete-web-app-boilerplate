@@ -73,11 +73,11 @@ class AccessControlModule extends BaseModule {
       path: '/',
       method: 'get',
       handler: this.controller.getAll,
-      summary: `Get all ${this.name}s.`,
+      summary: `Get all access controls.`,
       operationId: `list:${this.name}`,
       responses: {
         200: {
-          description: `Get all ${this.name}s.`,
+          description: `Get all access controls.`,
           content: {
             'application/json': {
               schema: z.array(this.schema.accessControlBaseSchema),
@@ -92,13 +92,13 @@ class AccessControlModule extends BaseModule {
       path: '/:id',
       method: 'get',
       handler: this.controller.get,
-      summary: `Get details of a ${this.name}.`,
+      summary: `Get details of an access control.`,
       operationId: `detail:${this.name}`,
       request: { params: id },
       protected: true,
       responses: {
         200: {
-          description: `Get details of a ${this.name}.`,
+          description: `Get details of an access control.`,
           content: {
             'application/json': {
               schema: z.array(this.schema.accessControlResponseSchema),
@@ -113,7 +113,7 @@ class AccessControlModule extends BaseModule {
       path: '/',
       method: 'post',
       handler: this.controller.create(this.schema.createAccessControlSchema),
-      summary: `Create ${this.name}.`,
+      summary: `Create access control.`,
       operationId: `create:${this.name}`,
       request: {
         body: {
@@ -127,7 +127,7 @@ class AccessControlModule extends BaseModule {
       },
       responses: {
         201: {
-          description: `Details of a ${this.name} created.`,
+          description: `Details of an access control created.`,
           content: {
             'application/json': {
               schema: z.array(this.schema.accessControlResponseSchema),
@@ -141,7 +141,7 @@ class AccessControlModule extends BaseModule {
     this.router.register({
       path: '/:id',
       method: 'patch',
-      summary: `Update ${this.name}.`,
+      summary: `Update access control.`,
       operationId: `update:${this.name}`,
       request: {
         params: id,
@@ -165,7 +165,7 @@ class AccessControlModule extends BaseModule {
     this.router.register({
       path: '/:id',
       method: 'delete',
-      summary: `Delete ${this.name}.`,
+      summary: `Delete access control.`,
       operationId: `delete:${this.name}`,
       request: {
         params: id,

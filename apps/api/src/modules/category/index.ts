@@ -56,11 +56,11 @@ export default class CategoryModule extends BaseModule {
       handler: this.controller.getAll({
         response: z.array(this.schema.categoryBaseSchema),
       }),
-      summary: `Get all ${this.name}s.`,
+      summary: `Get all categories.`,
       operationId: `list:${this.name}`,
       responses: {
         200: {
-          description: `Get all ${this.name}s.`,
+          description: `Get all categories.`,
           content: {
             'application/json': {
               schema: z.array(this.schema.categoryBaseSchema),
@@ -77,13 +77,13 @@ export default class CategoryModule extends BaseModule {
       handler: this.controller.get({
         response: this.schema.categorySchema,
       }),
-      summary: `Get details of a ${this.name}.`,
+      summary: `Get details of a category.`,
       operationId: `detail:${this.name}`,
       request: { params: id },
       protected: true,
       responses: {
         200: {
-          description: `Get details of a ${this.name}.`,
+          description: `Get details of a category.`,
           content: {
             'application/json': {
               schema: this.schema.categorySchema,
@@ -101,7 +101,7 @@ export default class CategoryModule extends BaseModule {
         input: this.schema.createCategorySchema,
         response: this.schema.categoryBaseSchema,
       }),
-      summary: `Create ${this.name}.`,
+      summary: `Create category.`,
       operationId: `create:${this.name}`,
       request: {
         body: {
@@ -115,7 +115,7 @@ export default class CategoryModule extends BaseModule {
       },
       responses: {
         201: {
-          description: `Details of a ${this.name} created.`,
+          description: `Details of a category created.`,
           content: {
             'application/json': {
               schema: z.array(this.schema.categoryBaseSchema),
@@ -129,7 +129,7 @@ export default class CategoryModule extends BaseModule {
     this.router.register({
       path: '/:id',
       method: 'patch',
-      summary: `Update ${this.name}.`,
+      summary: `Update category.`,
       operationId: `update:${this.name}`,
       request: {
         params: id,
@@ -156,7 +156,7 @@ export default class CategoryModule extends BaseModule {
     this.router.register({
       path: '/:id',
       method: 'delete',
-      summary: `Delete ${this.name}.`,
+      summary: `Delete category.`,
       operationId: `delete:${this.name}`,
       request: {
         params: id,

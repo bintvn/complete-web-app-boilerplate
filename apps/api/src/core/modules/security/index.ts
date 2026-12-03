@@ -67,11 +67,11 @@ export default class SecurityModule extends ModuleBase {
       handler: this.controller.allowedOrigin.getAll({
         response: this.schema.allowedOriginBaseSchema,
       }),
-      summary: `Get all ${this.name}s.`,
+      summary: 'List allowed origins.',
       operationId: 'list:allowed-origins',
       responses: {
         200: {
-          description: `Get all ${this.name}s.`,
+          description: 'List allowed origins.',
           content: {
             'application/json': {
               schema: z.array(this.schema.allowedOriginBaseSchema),
@@ -89,14 +89,14 @@ export default class SecurityModule extends ModuleBase {
       handler: this.controller.allowedOrigin.get({
         response: this.schema.allowedOriginSchema,
       }),
-      summary: `Get details of a ${this.name}.`,
+      summary: 'Get details of an allowed origin.',
       operationId: 'detail:allowed-origins',
       request: { params: id },
       protected: true,
       documented: true,
       responses: {
         200: {
-          description: `Get details of a ${this.name}.`,
+          description: 'Get details of an allowed origin.',
           content: {
             'application/json': {
               schema: this.schema.allowedOriginSchema,
@@ -114,7 +114,7 @@ export default class SecurityModule extends ModuleBase {
         input: this.schema.createAllowedOriginSchema,
         response: this.schema.allowedOriginSchema,
       }),
-      summary: `Create ${this.name}.`,
+      summary: 'Create an allowed origin.',
       operationId: 'create:allowed-origins',
       request: {
         body: {
@@ -128,7 +128,7 @@ export default class SecurityModule extends ModuleBase {
       },
       responses: {
         201: {
-          description: `Details of a ${this.name} created.`,
+          description: 'Created allowed origin.',
           content: {
             'application/json': {
               schema: this.schema.allowedOriginSchema,
@@ -143,7 +143,7 @@ export default class SecurityModule extends ModuleBase {
     this.router.register({
       path: '/allowed-origins/:id',
       method: 'patch',
-      summary: `Update ${this.name}.`,
+      summary: 'Update an allowed origin.',
       operationId: 'update:allowed-origins',
       request: {
         params: id,
@@ -170,7 +170,7 @@ export default class SecurityModule extends ModuleBase {
     this.router.register({
       path: '/allowed-origins/:id',
       method: 'delete',
-      summary: `Delete ${this.name}.`,
+      summary: 'Delete an allowed origin.',
       operationId: 'delete:allowed-origins',
       request: {
         params: id,
@@ -192,11 +192,11 @@ export default class SecurityModule extends ModuleBase {
       handler: this.controller.blockedIP.getAll({
         response: this.schema.blockedIPBaseSchema,
       }),
-      summary: `Get all ${this.name}s.`,
+      summary: 'List blocked IPs.',
       operationId: 'list:blocked-ips',
       responses: {
         200: {
-          description: `Get all ${this.name}s.`,
+          description: 'List blocked IPs.',
           content: {
             'application/json': {
               schema: z.array(this.schema.blockedIPBaseSchema),
@@ -214,14 +214,14 @@ export default class SecurityModule extends ModuleBase {
       handler: this.controller.blockedIP.get({
         response: this.schema.blockedIPSchema,
       }),
-      summary: `Get details of a ${this.name}.`,
+      summary: 'Get details of a blocked IP.',
       operationId: 'detail:blocked-ips',
       request: { params: id },
       protected: true,
       documented: true,
       responses: {
         200: {
-          description: `Get details of a ${this.name}.`,
+          description: 'Get details of a blocked IP.',
           content: {
             'application/json': {
               schema: this.schema.blockedIPSchema,

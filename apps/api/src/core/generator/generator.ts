@@ -14,6 +14,7 @@ import * as prettier from 'prettier';
 const moduleNamePattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const windowsDeviceNamePattern = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
 const reservedNames = new Set([
+  'base',
   'access-control',
   'auth',
   'category',
@@ -76,11 +77,7 @@ export const generateModule = async (name: string): Promise<string> => {
   const camelName = pascalName.charAt(0).toLowerCase() + pascalName.slice(1);
   const entity = `${pascalName}Entity`;
   const service = `${pascalName}Service`;
-  const baseServiceAlias =
-    service === 'BaseService' ? 'ServiceBase' : undefined;
-  const baseServiceImport = baseServiceAlias
-    ? `BaseService as ${baseServiceAlias}`
-    : 'BaseService';
+  const resourceName = parts.join(' ');
   const controller = `${pascalName}Controller`;
   const table = parts.join('_');
   const modulesDirectory = fileURLToPath(
@@ -176,11 +173,11 @@ export default class ${pascalName}Module extends ModuleBase<
       handler: this.controller.getAll({
         response: this.schema.${camelName}BaseSchema,
       }),
-      summary: \`Get all \${this.name}s.\`,
+      summary: \`List ${resourceName} records.\`,
       operationId: \`list:\${this.name}\`,
       responses: {
         200: {
-          description: \`Get all \${this.name}s.\`,
+          description: \`List ${resourceName} records.\`,
           content: {
             'application/json': {
               schema: z.array(this.schema.${camelName}BaseSchema),
@@ -198,14 +195,14 @@ export default class ${pascalName}Module extends ModuleBase<
       handler: this.controller.get({
         response: this.schema.${camelName}Schema,
       }),
-      summary: \`Get details of a \${this.name}.\`,
+      summary: \`Get ${resourceName} details.\`,
       operationId: \`detail:\${this.name}\`,
       request: { params: id },
       protected: true,
       documented: true,
       responses: {
         200: {
-          description: \`Get details of a \${this.name}.\`,
+          description: \`Get ${resourceName} details.\`,
           content: {
             'application/json': {
               schema: this.schema.${camelName}Schema,
@@ -223,7 +220,7 @@ export default class ${pascalName}Module extends ModuleBase<
         input: this.schema.create${pascalName}Schema,
         response: this.schema.${camelName}Schema,
       }),
-      summary: \`Create \${this.name}.\`,
+      summary: \`Create ${resourceName}.\`,
       operationId: \`create:\${this.name}\`,
       request: {
         body: {
@@ -237,7 +234,7 @@ export default class ${pascalName}Module extends ModuleBase<
       },
       responses: {
         201: {
-          description: \`Details of a \${this.name} created.\`,
+          description: \`Created ${resourceName}.\`,
           content: {
             'application/json': {
               schema: this.schema.${camelName}Schema,
@@ -252,7 +249,7 @@ export default class ${pascalName}Module extends ModuleBase<
     this.router.register({
       path: '/:id',
       method: 'patch',
-      summary: \`Update \${this.name}.\`,
+      summary: \`Update ${resourceName}.\`,
       operationId: \`update:\${this.name}\`,
       request: {
         params: id,
@@ -279,7 +276,7 @@ export default class ${pascalName}Module extends ModuleBase<
     this.router.register({
       path: '/:id',
       method: 'delete',
-      summary: \`Delete \${this.name}.\`,
+      summary: \`Delete ${resourceName}.\`,
       operationId: \`delete:\${this.name}\`,
       request: {
         params: id,
@@ -312,9 +309,9 @@ export class ${entity} extends BaseEntity {
 `,
     [`${name}.service.ts`]: `import type { Repository } from 'typeorm';
 import type { ${entity} } from './entities/index.js';
-import { ${baseServiceImport} } from '../../core/base.service.js';
+import { BaseService } from '../../core/base.service.js';
 
-export default class ${service} extends ${baseServiceAlias ?? 'BaseService'}<${entity}, Repository<${entity}>> {
+export default class ${service} extends BaseService<${entity}, Repository<${entity}>> {
   readonly name = '${name}';
 
   constructor(readonly repository: Repository<${entity}>) {
