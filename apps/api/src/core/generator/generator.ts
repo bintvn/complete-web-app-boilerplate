@@ -189,7 +189,8 @@ export default class ${pascalName}Module extends ModuleBase<
         },
         ...this.router.commonErrors,
       },
-      protected: false,
+      protected: true,
+      documented: true,
     });
     this.router.register({
       path: '/:id',
@@ -200,7 +201,8 @@ export default class ${pascalName}Module extends ModuleBase<
       summary: \`Get details of a \${this.name}.\`,
       operationId: \`detail:\${this.name}\`,
       request: { params: id },
-      protected: false,
+      protected: true,
+      documented: true,
       responses: {
         200: {
           description: \`Get details of a \${this.name}.\`,
@@ -245,6 +247,7 @@ export default class ${pascalName}Module extends ModuleBase<
         ...this.router.writeErrors,
       },
       protected: true,
+      documented: true,
     });
     this.router.register({
       path: '/:id',
@@ -271,6 +274,7 @@ export default class ${pascalName}Module extends ModuleBase<
         input: this.schema.update${pascalName}Schema,
       }),
       protected: true,
+      documented: true,
     });
     this.router.register({
       path: '/:id',
@@ -288,6 +292,7 @@ export default class ${pascalName}Module extends ModuleBase<
         ...this.router.commonErrors,
       },
       protected: true,
+      documented: true,
     });
   }
 }
