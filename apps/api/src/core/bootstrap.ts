@@ -1,7 +1,6 @@
 import type { DataSource } from 'typeorm';
 import AccessControlModule from './modules/access-control/index.js';
 import type { AppConfig } from './types/app.types.js';
-import OpenapiModule from './modules/openapi/index.js';
 import RoleModule from './modules/role/index.js';
 import AuthModule from './modules/auth/index.js';
 import IndexModule from './modules/index/index.js';
@@ -11,10 +10,8 @@ import UserModule from './modules/user/index.js';
 export type CoreContainer = ReturnType<typeof createCoreContainer>;
 
 const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
-  const openapiModule = new OpenapiModule({ appConfig: config });
   const indexModule = new IndexModule({
     routePath: '/',
-    openapiSchema: openapiModule.schema,
   });
   const roleModule = new RoleModule({
     routePath: '/roles',
@@ -46,7 +43,6 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   });
 
   return {
-    openapiModule,
     indexModule,
     accessControlModule,
     authModule,

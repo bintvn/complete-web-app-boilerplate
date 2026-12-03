@@ -71,7 +71,7 @@ export default class PostModule extends BaseModule<
         },
         ...this.router.commonErrors,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/:id',

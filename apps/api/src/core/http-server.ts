@@ -10,6 +10,9 @@ import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import morgan from 'morgan';
+import { Scalar } from '@scalar/express-api-reference';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { type Server } from 'node:http';
 import {
   AppError,
@@ -31,14 +34,23 @@ import {
 import type AuthModule from './modules/auth/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
 import type BaseModule from './base.module.js';
-import type IndexModule from './modules/index/index.js';
 import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
 
 export interface HTTPServerOptions {
   port: number;
   host: string;
   cors?: cors.CorsOptions;
-  openapiGenerateDocumentConfig?: OpenAPIObjectConfigV31;
+  /**
+   * Endpoint for OpenAPI document
+   * @default '/openapi.json'
+   */
+  openapiPath?: string;
+  /**
+   * Endpoint for Scalar UI
+   * @default '/docs'
+   */
+  scalarPath?: string;
+  openapiGenerateDocumentConfig: OpenAPIObjectConfigV31;
   authModule?: AuthModule;
   accessControlModule?: AccessControlModule;
 }
@@ -56,6 +68,7 @@ export default class HTTPServer {
   public server?: Server;
   private authModule?: AuthModule;
   private accessControlModule?: AccessControlModule;
+  private document?: ReturnType<OpenApiGeneratorV31['generateDocument']>;
 
   constructor(private readonly options: HTTPServerOptions) {
     this.authModule = options.authModule;
@@ -175,6 +188,41 @@ export default class HTTPServer {
     app.use(express.urlencoded({ extended: true }));
     app.use(this.middleware.bind(this));
 
+    const openapiPath = this.options.openapiPath ?? '/openapi.json';
+    const scalarPath = this.options.scalarPath ?? '/docs';
+    const scalarAssetPath = `${scalarPath.replace(/\/$/, '')}/assets`;
+    const title = this.options.openapiGenerateDocumentConfig.info.title;
+    const scalarDist = path.dirname(
+      fileURLToPath(import.meta.resolve('@scalar/api-reference'))
+    );
+
+    app.get(openapiPath, (_req, res) => {
+      res.json(this.generateDocument());
+    });
+    app.use(scalarAssetPath, express.static(path.join(scalarDist, 'browser')));
+    app.use(scalarPath, (_req, res, next) => {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self';"
+      );
+      next();
+    });
+    app.use(
+      scalarPath,
+      Scalar({
+        title,
+        pageTitle: title,
+        metaData: {
+          title,
+          description: `${title} API Reference and Documentation`,
+        },
+        url: openapiPath,
+        cdn: `${scalarAssetPath}/standalone.js`,
+        showDeveloperTools: 'localhost',
+        withDefaultFonts: false,
+      })
+    );
+
     app.use((req, res, next) => {
       this.routers(req, res, next);
     });
@@ -234,13 +282,6 @@ export default class HTTPServer {
       const modules = Array.isArray(module) ? module : [module];
 
       for (const module of modules) {
-        if (module.name === 'index') {
-          const generateDocument = this.generateDocument.bind(this);
-
-          (module as IndexModule).controller.openapiGenerateDocument =
-            generateDocument;
-        }
-
         this.modules.add(module);
 
         if (module.router) this.router.add(module.router);
@@ -298,18 +339,16 @@ export default class HTTPServer {
     },
   };
 
-  private generateDocument() {
+  public generateDocument(): ReturnType<
+    OpenApiGeneratorV31['generateDocument']
+  > {
     if (!this.openApiRegistry)
       throw new InternalServerError('OpenAPI registry is not initialized');
 
-    if (!this.options.openapiGenerateDocumentConfig)
-      throw new InternalServerError(
-        'OpenAPI generate document options is not initialized'
-      );
-
-    return new OpenApiGeneratorV31(
+    this.document ??= new OpenApiGeneratorV31(
       this.openApiRegistry.definitions
     ).generateDocument(this.options.openapiGenerateDocumentConfig);
+    return this.document;
   }
 
   private rebuildOpenapiRegistry() {
@@ -320,10 +359,9 @@ export default class HTTPServer {
       bearerFormat: 'JWT',
     });
 
+    this.document = undefined;
+
     for (const module of this.modules) {
-      if (module.name === 'index') {
-        (module as IndexModule).controller.document = undefined;
-      }
       if (!module.router) continue;
 
       for (const route of module.router.routes) {
@@ -398,9 +436,8 @@ export default class HTTPServer {
       }
 
       res.status(error.statusCode).json({
-        success: false,
+        error: error.message,
         code: error.code,
-        message: error.message,
         ...(isAppError(error) &&
           error.details !== undefined && { details: error.details }),
       });

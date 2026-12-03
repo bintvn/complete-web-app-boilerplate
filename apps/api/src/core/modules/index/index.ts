@@ -3,11 +3,6 @@ import BaseModule, { type BaseModuleOptions } from '../../base.module.js';
 import Router from '../../route.js';
 import IndexService from './index.service.js';
 import IndexController from './index.controller.js';
-import type OpenapiModule from '../openapi/index.js';
-
-export interface IndexModuleOptions extends BaseModuleOptions {
-  openapiSchema: OpenapiModule['schema'];
-}
 
 export default class IndexModule extends BaseModule {
   public readonly name = 'index';
@@ -16,7 +11,7 @@ export default class IndexModule extends BaseModule {
   public readonly service: IndexService;
   public readonly controller: IndexController;
 
-  constructor(public readonly options: IndexModuleOptions) {
+  constructor(public readonly options: BaseModuleOptions) {
     super(options);
 
     this.routePath = options.routePath ? options.routePath : '/';
@@ -41,38 +36,9 @@ export default class IndexModule extends BaseModule {
           description: `${this.name} response.`,
           content: {
             'application/json': {
-              schema: z.array(
-                z.object({
-                  message: z.string(),
-                })
-              ),
-            },
-          },
-        },
-        ...this.router.commonErrors,
-      },
-      protected: false,
-    });
-
-    this.router.register({
-      path: '/openapi.json',
-      method: 'get',
-      documented: false,
-      handler: this.controller.openApi({
-        response: options.openapiSchema.openApiDocumentSchema,
-      }),
-      summary: `Get ${this.name} response.`,
-      operationId: `list:${this.name}`,
-      responses: {
-        200: {
-          description: `${this.name} response.`,
-          content: {
-            'application/json': {
-              schema: z.array(
-                z.object({
-                  message: z.string(),
-                })
-              ),
+              schema: z.object({
+                message: z.string(),
+              }),
             },
           },
         },

@@ -13,8 +13,6 @@ const createRouter = (container: MainContainer) => {
   const authMiddleware = container.authModule.service.middleware;
   const accessControl = container.accessControlModule.service;
 
-  container.openapiModule.service.register(Object.values(container));
-
   const mountRoutes = (module: {
     name: string;
     routePath?: string;
