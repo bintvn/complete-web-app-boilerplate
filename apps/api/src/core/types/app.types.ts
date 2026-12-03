@@ -114,6 +114,12 @@ export interface AppConfig {
     };
     cookie: {
       /**
+       * Name of the cookie.
+       * @type {string}
+       * @default auth_token
+       */
+      name: string;
+      /**
        * @type {string}
        * @default secret
        */

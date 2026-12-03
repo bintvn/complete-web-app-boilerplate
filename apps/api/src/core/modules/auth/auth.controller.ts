@@ -72,7 +72,7 @@ export class AuthController extends BaseController {
         refreshTokenExpiresIn: result.refreshTokenExpiresIn,
       };
 
-      res.cookie('auth_token', JSON.stringify(refreshToken), {
+      res.cookie(this.config.cookie.name, JSON.stringify(refreshToken), {
         signed: true,
         httpOnly: true,
         sameSite: 'lax',
@@ -90,7 +90,7 @@ export class AuthController extends BaseController {
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
       const body = schema.input.parse(req.body);
-      const refreshTokenCookie = req.signedCookies.auth_token as
+      const refreshTokenCookie = req.signedCookies[this.config.cookie.name] as
         string | undefined;
       let refreshToken: string;
 
@@ -126,7 +126,7 @@ export class AuthController extends BaseController {
         refreshTokenExpiresIn: result.refreshTokenExpiresIn,
       };
 
-      res.cookie('auth_token', JSON.stringify(refreshTokenResult), {
+      res.cookie(this.config.cookie.name, JSON.stringify(refreshTokenResult), {
         signed: true,
         httpOnly: true,
         sameSite: 'lax',
@@ -142,7 +142,7 @@ export class AuthController extends BaseController {
     response: z.ZodType<AuthRefreshToken>;
   }) => {
     return (req: AuthenticatedRequest, res: Response): void => {
-      const authTokenString = req.signedCookies.auth_token as
+      const authTokenString = req.signedCookies[this.config.cookie.name] as
         string | undefined;
 
       if (!authTokenString)

@@ -38,6 +38,7 @@ const defaultConfig: AppConfig = {
       maxSendsPerWindow: 5,
     },
     cookie: {
+      name: 'auth_token',
       secret: 'secret',
       expiresInSeconds: 604800,
     },
