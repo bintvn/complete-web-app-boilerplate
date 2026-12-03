@@ -97,12 +97,12 @@ export const generateModule = async (name: string): Promise<string> => {
   );
 
   const sharedSchema = `import { z } from 'zod';
-import { baseSchema as _generatorBaseSchema } from '../../core/base.schema.js';
+import { baseSchema } from '../../core/base.schema.js';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 
 extendZodWithOpenApi(z);
 
-export const ${camelName}BaseSchema = _generatorBaseSchema.extend({
+export const ${camelName}BaseSchema = baseSchema.extend({
   name: z.string(),
 }).openapi('${pascalName}Base');
 export type ${pascalName}BaseSchema = z.infer<typeof ${camelName}BaseSchema>;
