@@ -20,6 +20,7 @@ import {
   BadRequestError,
   ConflictError,
   InternalServerError,
+  UnauthorizedError,
   isAppError,
   ValidationError,
 } from './errors.js';
@@ -69,11 +70,12 @@ export default class HTTPServer {
   private authModule?: AuthModule;
   private accessControlModule?: AccessControlModule;
   private document?: ReturnType<OpenApiGeneratorV31['generateDocument']>;
+  private registryUpdate: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: HTTPServerOptions) {
     this.authModule = options.authModule;
     this.accessControlModule = options.accessControlModule;
-    this.rebuildOpenapiRegistry();
+    this.openApiRegistry = new OpenAPIRegistry();
   }
 
   async start(): Promise<void> {
@@ -82,7 +84,7 @@ export default class HTTPServer {
     this.isStarting = true;
 
     try {
-      this.rebuildApp();
+      await this.rebuildApp();
 
       await new Promise<void>((resolve, reject) => {
         if (!this.express) {
@@ -170,8 +172,8 @@ export default class HTTPServer {
     await this.start();
   }
 
-  private rebuildApp(): void {
-    this.rebuildOpenapiRegistry();
+  private async rebuildApp(): Promise<void> {
+    await this.queueOpenapiRebuild();
 
     const app = express();
 
@@ -249,26 +251,56 @@ export default class HTTPServer {
           ':$1'
         );
 
-        const middlewares: RequestHandler[] = [];
+        const authMiddleware = this.authModule?.service.middleware;
+        const accessMiddleware = this.accessControlModule?.service.middleware({
+          moduleCode: router.name,
+          routePath: route.path,
+        });
+        const resolveProtection: RequestHandler = async (
+          _request,
+          response,
+          next
+        ) => {
+          let isProtected = route.protected ?? false;
+          if (this.accessControlModule) {
+            try {
+              isProtected =
+                (await this.accessControlModule.service.getRouteProtected(
+                  router.name,
+                  route.method,
+                  route.path
+                )) ?? isProtected;
+            } catch (error) {
+              console.error(
+                'Failed to read route protection; using router configuration',
+                error
+              );
+            }
+          }
+          response.locals.routeProtected = isProtected;
+          if (isProtected && !authMiddleware) {
+            next(new UnauthorizedError('Authentication is unavailable'));
+            return;
+          }
+          next();
+        };
+        const conditional =
+          (middleware?: RequestHandler): RequestHandler =>
+          (request, response, next) => {
+            if (!response.locals.routeProtected || !middleware) {
+              next();
+              return;
+            }
+            return middleware(request, response, next);
+          };
 
-        if (this.authModule) {
-          middlewares.push(this.authModule.service.middleware);
-        }
-
-        if (this.accessControlModule) {
-          middlewares.push(
-            this.accessControlModule.service.middleware({
-              moduleCode: router.name,
-              routePath: route.path,
-            })
-          );
-        }
-
-        if (route.protected) {
-          moduleRouter[route.method](path, ...middlewares, route.handler);
-        } else {
-          moduleRouter[route.method](path, route.handler);
-        }
+        moduleRouter[route.method](
+          path,
+          resolveProtection,
+          conditional(authMiddleware),
+          conditional(accessMiddleware),
+          route.handler
+        );
       }
     }
 
@@ -278,7 +310,7 @@ export default class HTTPServer {
   }
 
   public module = {
-    add: (module: BaseModule | BaseModule[]): void => {
+    add: (module: BaseModule | BaseModule[]): Promise<void> => {
       const modules = Array.isArray(module) ? module : [module];
 
       for (const module of modules) {
@@ -287,9 +319,9 @@ export default class HTTPServer {
         if (module.router) this.router.add(module.router);
       }
 
-      this.rebuildOpenapiRegistry();
+      return this.queueOpenapiRebuild();
     },
-    delete: (module: BaseModule | BaseModule[]): void => {
+    delete: (module: BaseModule | BaseModule[]): Promise<void> => {
       const modules = Array.isArray(module) ? module : [module];
       const moduleNotFound: BaseModule[] = [];
 
@@ -311,7 +343,7 @@ export default class HTTPServer {
         if (module.router) this.router.delete(module.router);
       }
 
-      this.rebuildOpenapiRegistry();
+      return this.queueOpenapiRebuild();
     },
   };
 
@@ -351,28 +383,58 @@ export default class HTTPServer {
     return this.document;
   }
 
-  private rebuildOpenapiRegistry() {
-    this.openApiRegistry = new OpenAPIRegistry();
-    this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+  private queueOpenapiRebuild(): Promise<void> {
+    const update = this.registryUpdate.then(() =>
+      this.rebuildOpenapiRegistry()
+    );
+    this.registryUpdate = update.catch(() => {});
+    return update;
+  }
+
+  private async rebuildOpenapiRegistry() {
+    const registry = new OpenAPIRegistry();
+    registry.registerComponent('securitySchemes', 'bearerAuth', {
       type: 'http',
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
 
-    this.document = undefined;
+    const modules = [...this.modules];
+    let modulesDatabase:
+      | Awaited<ReturnType<AccessControlModule['service']['getModules']>>
+      | undefined;
+    try {
+      modulesDatabase = await this.accessControlModule?.service.getModules();
+    } catch (error) {
+      console.error(
+        'Failed to read route protection for OpenAPI; using router configuration',
+        error
+      );
+    }
 
-    for (const module of this.modules) {
+    for (const module of modules) {
       if (!module.router) continue;
 
       for (const route of module.router.routes) {
         if (route.documented === false) continue;
 
-        this.openApiRegistry.registerPath({
+        const storedRoute = modulesDatabase
+          ?.find((m) => m.code === module.name)
+          ?.routes.find(
+            (r) =>
+              r.method.toUpperCase() === route.method.toUpperCase() &&
+              r.path === route.path
+          );
+        const isProtected = storedRoute?.protected ?? route.protected ?? false;
+        registry.registerPath({
           ...route.routeConfig,
+          security: isProtected ? [{ bearerAuth: [] }] : [],
           path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
         });
       }
     }
+    this.openApiRegistry = registry;
+    this.document = undefined;
   }
 
   private middleware(request: Request, response: Response, next: NextFunction) {

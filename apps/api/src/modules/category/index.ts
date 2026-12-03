@@ -69,7 +69,7 @@ export default class CategoryModule extends BaseModule {
         },
         ...this.router.commonErrors,
       },
-      protected: false,
+      protected: true,
     });
     this.router.register({
       path: '/:id',
@@ -80,7 +80,7 @@ export default class CategoryModule extends BaseModule {
       summary: `Get details of a ${this.name}.`,
       operationId: `detail:${this.name}`,
       request: { params: id },
-      protected: false,
+      protected: true,
       responses: {
         200: {
           description: `Get details of a ${this.name}.`,

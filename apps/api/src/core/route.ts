@@ -96,7 +96,7 @@ export default class Router {
         summary: route.summary,
         description: route.description,
         operationId: route.operationId,
-        security: route.protected ? [{ bearerAuth: [] }] : [],
+        security: route.protected ? [{ bearerAuth: [] }] : undefined,
         request: route.request,
         responses: route.responses,
       },

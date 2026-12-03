@@ -44,7 +44,7 @@ export default class IndexModule extends BaseModule {
         },
         ...this.router.commonErrors,
       },
-      protected: false,
+      protected: true,
     });
   }
 }

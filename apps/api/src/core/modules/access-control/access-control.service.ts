@@ -15,6 +15,8 @@ import type {
 import { kebabCaseToTitle } from '../../utils/helper.js';
 import type AccessControlModule from './index.js';
 import type { AccessControlEntity } from './entities/access-control.entity.js';
+import type { ModuleEntity } from './entities/module.entity.js';
+import type { ModuleRouteEntity } from './entities/module-route.entity.js';
 
 export type AccessControlOptions = {
   adminRoleSlug: string;
@@ -68,6 +70,18 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       ...(roleId !== undefined && { role: { id: roleId } }),
       ...(moduleId !== undefined && { module: { id: moduleId } }),
     });
+  }
+
+  async getModules() {
+    const moduleRepository = this.repository.manager.getRepository(
+      this.dependencies.entities.ModuleEntity
+    );
+
+    const modules = await moduleRepository.find({
+      relations: { routes: true },
+    });
+
+    return modules as (ModuleEntity & { routes: ModuleRouteEntity[] })[];
   }
 
   seed(manager?: EntityManager) {
@@ -252,7 +266,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
                 module: storedModule,
                 method: route.method.toUpperCase(),
                 path: route.path,
-                protected: true,
+                protected: route.protected ?? false,
               })
             );
           }
@@ -265,6 +279,57 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       if (routesToSave.length > 0) {
         await moduleRouteRepository.save(routesToSave);
       }
+    });
+  }
+
+  async getRouteProtected(moduleCode: string, method: string, path: string) {
+    const route = await this.manager
+      .getRepository(this.dependencies.entities.ModuleRouteEntity)
+      .findOne({
+        where: {
+          module: { code: moduleCode },
+          method: method.toUpperCase(),
+          path,
+        },
+      });
+    return route?.protected;
+  }
+
+  resetRouteProtection(container: MainContainer, manager?: EntityManager) {
+    return (manager ?? this.manager).transaction(async (transaction) => {
+      const repository = transaction.getRepository(
+        this.dependencies.entities.ModuleRouteEntity
+      );
+      const routes = await repository.find({
+        relations: { module: true },
+        withDeleted: true,
+      });
+      const settings = new Map<string, boolean>();
+      for (const module of Object.values(container)) {
+        for (const route of module.router?.routes ?? []) {
+          settings.set(
+            JSON.stringify([
+              module.name,
+              route.method.toUpperCase(),
+              route.path,
+            ]),
+            route.protected ?? false
+          );
+        }
+      }
+      const changed = routes.filter((route) => {
+        const key = JSON.stringify([
+          route.module?.code,
+          route.method.toUpperCase(),
+          route.path,
+        ]);
+        const value = settings.get(key);
+        if (value === undefined || value === route.protected) return false;
+        route.protected = value;
+        return true;
+      });
+      if (changed.length) await repository.save(changed);
+      return changed.length;
     });
   }
 

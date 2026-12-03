@@ -82,7 +82,7 @@ export default class PostModule extends BaseModule<
       summary: `Get details of a ${this.name}.`,
       operationId: `detail:${this.name}`,
       request: { params: id },
-      protected: false,
+      protected: true,
       responses: {
         200: {
           description: `Get details of a ${this.name}.`,

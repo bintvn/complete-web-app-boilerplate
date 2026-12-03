@@ -38,6 +38,8 @@ export async function start() {
       }
     }
 
+    await seeds(container, dbMain.manager);
+
     const httpServer = new HTTPServer({
       cors: appConfig.cors,
       port: appConfig.server.port,
@@ -51,11 +53,7 @@ export async function start() {
       },
     });
 
-    for (const module of Object.values(container)) {
-      httpServer.module.add(module);
-    }
-
-    await seeds(container, dbMain.manager);
+    await httpServer.module.add(Object.values(container));
 
     await httpServer.start();
 
