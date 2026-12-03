@@ -240,7 +240,7 @@ export class AuthService extends CoreBaseService {
           return {
             error: new AuthError('Session not found', 401, 'SESSION_NOT_FOUND'),
           };
-        if (session.revokedAt !== null) {
+        if (session.disabled || session.revokedAt !== null) {
           return {
             error: new AuthError(
               'Session has been ended or revoked',
@@ -322,6 +322,7 @@ export class AuthService extends CoreBaseService {
 
     if (
       !session ||
+      session.disabled ||
       session.revokedAt !== null ||
       session.expiresAt.getTime() <= Date.now() ||
       session.refreshTokenHash !== this.hashToken(token)
@@ -386,6 +387,7 @@ export class AuthService extends CoreBaseService {
       throw new AuthError('Session not found', 401, 'SESSION_NOT_FOUND');
 
     if (
+      session.disabled ||
       session.revokedAt !== null ||
       session.expiresAt.getTime() <= Date.now()
     ) {
@@ -409,6 +411,7 @@ export class AuthService extends CoreBaseService {
           id: userId,
         },
         revokedAt: IsNull(),
+        disabled: false,
       },
       order: {
         lastUsedAt: 'DESC',
@@ -529,6 +532,7 @@ export class AuthService extends CoreBaseService {
       });
       if (
         !session ||
+        session.disabled ||
         session.revokedAt ||
         session.expiresAt.getTime() <= Date.now()
       )
@@ -730,7 +734,6 @@ export class AuthService extends CoreBaseService {
     token: string,
     newPassword: string
   ): Promise<void> {
-    const passwordHash = await this.password.hash(newPassword);
     const completed = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
@@ -746,6 +749,7 @@ export class AuthService extends CoreBaseService {
         if (!(await this.verification.consume(target, token, manager)))
           return false;
 
+        const passwordHash = await this.password.hash(newPassword);
         await manager
           .getRepository(this.userService.repository.target)
           .update(user.id, { passwordHash });
@@ -819,6 +823,7 @@ export class AuthService extends CoreBaseService {
 
       if (
         !session ||
+        session.disabled ||
         session.revokedAt !== null ||
         session.expiresAt.getTime() <= Date.now()
       ) {

@@ -7,6 +7,7 @@ type FailureState = { attempts: number[]; blockedUntil: number };
 export class SignInRateLimiter {
   private readonly requests = new Map<string, number[]>();
   private readonly failures = new Map<string, FailureState>();
+  private readonly queues = new Map<string, Promise<void>>();
 
   constructor(private readonly config: AppConfig['auth']['signInRateLimit']) {}
 
@@ -21,6 +22,28 @@ export class SignInRateLimiter {
   public checkAccount(ip: string, email: string, now = Date.now()): void {
     const state = this.failures.get(this.key(ip, email));
     if (state && state.blockedUntil > now) this.reject();
+  }
+
+  public async runForAccount<T>(
+    ip: string,
+    email: string,
+    operation: () => Promise<T>
+  ): Promise<T> {
+    const key = this.key(ip, email);
+    const previous = this.queues.get(key);
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    this.queues.set(key, current);
+    try {
+      if (previous) await previous;
+      this.checkAccount(ip, email);
+      return await operation();
+    } finally {
+      if (this.queues.get(key) === current) this.queues.delete(key);
+      release();
+    }
   }
 
   public recordFailure(ip: string, email: string, now = Date.now()): void {

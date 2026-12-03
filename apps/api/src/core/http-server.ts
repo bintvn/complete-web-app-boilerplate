@@ -282,7 +282,8 @@ export default class HTTPServer {
     const security = this.options.securityModule?.service;
 
     if (!security) {
-      cors(this.options.cors)(request, response, next);
+      response.locals.securityOriginAllowed = false;
+      cors({ ...this.options.cors, origin: false })(request, response, next);
 
       return;
     }

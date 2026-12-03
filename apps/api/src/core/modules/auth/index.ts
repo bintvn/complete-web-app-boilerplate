@@ -37,7 +37,7 @@ import { SessionEntity, VerificationEntity } from './entities/index.js';
 import type { DataSource } from 'typeorm';
 
 export interface AuthModuleOptions extends BaseModuleOptions {
-  config: AppConfig['auth'] & { isDev: boolean; allowedOrigins: string[] };
+  config: AppConfig['auth'] & { isDev: boolean };
   mailService: MailService;
   userService: UserService;
   userSchema: UserModule['schema'];

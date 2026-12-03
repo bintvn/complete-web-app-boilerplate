@@ -37,7 +37,6 @@ export class AuthController extends BaseController {
     protected readonly authService: AuthService,
     protected readonly config: AppConfig['auth'] & {
       isDev: boolean;
-      allowedOrigins: string[];
     }
   ) {
     super(authService);
@@ -66,23 +65,28 @@ export class AuthController extends BaseController {
       this.checkOrigin(req, res, false);
 
       const parsed = schema.input.parse(req.body);
-      this.signInRateLimiter.checkAccount(ip, parsed.email);
-      let result;
-      try {
-        result = await this.authService.signin(
-          parsed,
-          this.extractMetadata(req)
-        );
-      } catch (error) {
-        if (
-          error instanceof AuthError &&
-          error.code === 'INVALID_CREDENTIALS'
-        ) {
-          this.signInRateLimiter.recordFailure(ip, parsed.email);
+      const result = await this.signInRateLimiter.runForAccount(
+        ip,
+        parsed.email,
+        async () => {
+          try {
+            const tokens = await this.authService.signin(
+              parsed,
+              this.extractMetadata(req)
+            );
+            this.signInRateLimiter.reset(ip, parsed.email);
+            return tokens;
+          } catch (error) {
+            if (
+              error instanceof AuthError &&
+              error.code === 'INVALID_CREDENTIALS'
+            ) {
+              this.signInRateLimiter.recordFailure(ip, parsed.email);
+            }
+            throw error;
+          }
         }
-        throw error;
-      }
-      this.signInRateLimiter.reset(ip, parsed.email);
+      );
 
       const accessToken: AuthAccessToken = {
         accessToken: result.accessToken,
@@ -368,10 +372,7 @@ export class AuthController extends BaseController {
   private checkOrigin(req: Request, res: Response, required: boolean): void {
     const origin = req.get('origin');
     const securityOriginAllowed: unknown = res.locals.securityOriginAllowed;
-    const allowed =
-      typeof securityOriginAllowed === 'boolean'
-        ? securityOriginAllowed
-        : Boolean(origin && this.config.allowedOrigins.includes(origin));
+    const allowed = securityOriginAllowed === true;
     if ((!origin && required) || (origin && !allowed))
       throw new ForbiddenError('Origin not allowed', 'ORIGIN_NOT_ALLOWED');
   }

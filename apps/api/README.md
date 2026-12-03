@@ -5,3 +5,7 @@ Set `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_SECRET`, and `COOKIE_SECRET`
 `TRUSTED_PROXIES` is an optional comma-separated list of trusted proxy IP addresses or CIDR ranges, for example `127.0.0.1,10.0.0.0/8`. Its default is empty, so forwarded client IP headers are ignored. Configure only proxies under your control and ensure the last trusted proxy sanitizes forwarded headers. Client IPs are used for IP blocking, sign-in limiting, and session metadata.
 
 Sign-in limits are stored in memory per API process. They reset on restart and are not shared between workers or servers.
+
+Browser origins are allowed only through the `allowed_origin` database table. Before the first browser login, insert an origin using a trusted database administration process (for example, `INSERT INTO allowed_origin (id, origin, allowed, disabled) VALUES (UUID(), 'https://admin.example.com', true, false);`). Use an exact origin without a trailing slash. Once access is configured, authorized users can manage origins through the security API. Configure each browser origin separately.
+
+Refresh tokens rotate on every refresh. Clients must serialize refresh requests for a session and use the latest cookie after acquiring their lock. Reusing a rotated token revokes the session; a lost refresh response can require signing in again.
