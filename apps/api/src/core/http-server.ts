@@ -388,8 +388,6 @@ export default class HTTPServer {
       if (!module.router) continue;
 
       for (const route of module.router.routes) {
-        if (route.documented === false) continue;
-
         const storedRoute = this.accessControlModule?.service.modules
           .find((m) => m.code === module.name)
           ?.routes.find(
@@ -397,6 +395,7 @@ export default class HTTPServer {
               r.method.toUpperCase() === route.method.toUpperCase() &&
               r.path === route.path
           );
+        if (!(storedRoute?.documented ?? route.documented ?? true)) continue;
         const isProtected = storedRoute?.protected ?? route.protected ?? false;
 
         registry.registerPath({

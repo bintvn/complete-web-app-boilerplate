@@ -23,6 +23,13 @@ export class ModuleRouteEntity extends BaseEntity {
   protected: boolean;
 
   @Column({
+    name: 'documented',
+    type: 'boolean',
+    default: true,
+  })
+  documented: boolean;
+
+  @Column({
     name: 'method',
     type: 'enum',
     enum: RouteMethod,

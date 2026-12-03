@@ -89,6 +89,7 @@ export default class Router {
 
     const newRoute: Route<P> = {
       ...route,
+      documented: route.documented ?? true,
       routeConfig: {
         tags,
         method: route.method,

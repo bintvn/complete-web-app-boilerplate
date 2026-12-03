@@ -422,6 +422,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
                 method: route.method.toUpperCase(),
                 path: route.path,
                 protected: route.protected ?? false,
+                documented: route.documented ?? true,
               })
             );
           }
