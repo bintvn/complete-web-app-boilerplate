@@ -120,7 +120,7 @@ export type Update${pascalName}Input = z.infer<typeof update${pascalName}Schema>
 import { ${pascalName}Entity } from './entities/index.js';
 import ${pascalName}Service from './${name}.service.js';
 import ${pascalName}Controller from './${name}.controller.js';
-import ModuleBase, { type BaseModuleOptions as _GeneratorModuleOptions } from '../../core/base.module.js';
+import ModuleBase, { type BaseModuleOptions } from '../../core/base.module.js';
 import ModuleRouter from '../../core/route.js';
 import z from 'zod';
 import {
@@ -130,7 +130,7 @@ import {
   update${pascalName}Schema,
 } from '@complete-web-app-boilerplate/shared/modules/${name}';
 
-export interface ${pascalName}ModuleOptions extends _GeneratorModuleOptions {
+export interface ${pascalName}ModuleOptions extends BaseModuleOptions {
   routePath: string;
   dataSource: DataSource;
 }
