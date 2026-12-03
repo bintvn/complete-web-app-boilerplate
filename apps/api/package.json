@@ -36,6 +36,7 @@
     "@scalar/api-reference": "^1.84.0",
     "@scalar/express-api-reference": "^0.10.42",
     "compression": "^1.8.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "helmet": "^8.1.0",

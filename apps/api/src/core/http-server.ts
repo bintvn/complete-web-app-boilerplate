@@ -36,11 +36,14 @@ import type AuthModule from './modules/auth/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
 import type BaseModule from './base.module.js';
 import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
+import cookieParser from 'cookie-parser';
+import type { AppConfig } from './types/app.types.js';
 
 export interface HTTPServerOptions {
   port: number;
   host: string;
   cors?: cors.CorsOptions;
+  cookiesOptions: AppConfig['auth']['cookie'];
   /**
    * Endpoint for OpenAPI document
    * @default '/openapi.json'
@@ -180,6 +183,7 @@ export default class HTTPServer {
     app.use(helmet());
     app.use(cors(this.options.cors));
     app.use(compression());
+    app.use(cookieParser(this.options.cookiesOptions.secret));
     app.use(
       morgan(
         ':date[iso] :remote-addr :remote-user ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'

@@ -28,6 +28,12 @@ export default appConfig(() => {
       verification: {
         otpSecret: process.env.OTP_SECRET,
       },
+      cookie: {
+        secret: process.env.COOKIE_SECRET,
+        expiresInSeconds: process.env.COOKIE_EXPIRES_IN_SECOND
+          ? parseInt(process.env.COOKIE_EXPIRES_IN_SECOND, 10)
+          : undefined,
+      },
     },
     database: {
       host: process.env.DB_HOST,

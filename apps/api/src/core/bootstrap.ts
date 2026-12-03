@@ -35,7 +35,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const authModule = new AuthModule({
     dataSource,
     routePath: '/auth',
-    config: config.auth,
+    config: { ...config.auth, isDev: config.isDev },
     mailService: emailModule.service,
     userService: userModule.service,
     userSchema: userModule.schema,

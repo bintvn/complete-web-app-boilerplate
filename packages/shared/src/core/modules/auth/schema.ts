@@ -62,7 +62,7 @@ export type PasswordResetTokenResponse = z.infer<
 >;
 
 export const refreshSchema = z.object({
-  refreshToken: z.string().min(1),
+  refreshToken: z.string().nullable().optional(),
 });
 
 export const changePasswordSchema = z.object({
@@ -147,3 +147,13 @@ export const sessionInfoSchema = sessionBaseSchema
   });
 
 export type SessionInfo = z.infer<typeof sessionInfoSchema>;
+export const authRefreshTokenSchema = z.object({
+  refreshToken: z.string().min(1),
+  refreshTokenExpiresIn: z.number(),
+});
+export type AuthRefreshToken = z.infer<typeof authRefreshTokenSchema>;
+export const authAccessTokenSchema = z.object({
+  accessToken: z.string().min(1),
+  accessTokenExpiresIn: z.number(),
+});
+export type AuthAccessToken = z.infer<typeof authAccessTokenSchema>;

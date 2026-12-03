@@ -8,8 +8,10 @@ import type { BaseModuleOptions } from '../../base.module.js';
 import BaseModule from '../../base.module.js';
 import Router from '../../route.js';
 import {
+  authAccessTokenSchema,
   authMeSchema,
   authMessageResponseSchema,
+  authRefreshTokenSchema,
   authSuccessSchema,
   authTokenResponseSchema,
   authTokensSchema,
@@ -35,7 +37,7 @@ import { SessionEntity, VerificationEntity } from './entities/index.js';
 import type { DataSource } from 'typeorm';
 
 export interface AuthModuleOptions extends BaseModuleOptions {
-  config: AppConfig['auth'];
+  config: AppConfig['auth'] & { isDev: boolean };
   mailService: MailService;
   userService: UserService;
   userSchema: UserModule['schema'];
@@ -70,6 +72,8 @@ export default class AuthModule extends BaseModule {
     authTokenResponseSchema,
     sessionInfoSchema,
     authMeSchema,
+    authRefreshTokenSchema,
+    authAccessTokenSchema,
   };
   public readonly entities = {
     SessionEntity: SessionEntity,
@@ -90,7 +94,10 @@ export default class AuthModule extends BaseModule {
       },
       this.options.config
     );
-    this.controller = new AuthController(this.service);
+    this.controller = new AuthController(this.service, {
+      ...this.options.config,
+      isDev: this.options.config.isDev,
+    });
     this.router = new Router({
       name: this.name,
       routePath: this.routePath,
@@ -165,7 +172,7 @@ export default class AuthModule extends BaseModule {
       method: 'post',
       handler: this.controller.refresh({
         input: this.schema.refreshSchema,
-        response: this.schema.authTokensSchema,
+        response: this.schema.authAccessTokenSchema,
       }),
       summary: 'Refresh access and refresh tokens',
       description: 'Provide the refresh token in the JSON body.',
@@ -174,13 +181,13 @@ export default class AuthModule extends BaseModule {
         body: {
           required: true,
           content: {
-            'application/json': { schema: this.schema.refreshSchema },
+            'application/json': { schema: this.schema.authAccessTokenSchema },
           },
         },
       },
       responses: {
         200: {
-          description: `Access and refresh tokens.`,
+          description: `Access token.`,
           content: {
             'application/json': {
               schema: this.schema.authTokenResponseSchema,
@@ -193,6 +200,39 @@ export default class AuthModule extends BaseModule {
         413: this.router.errors.payloadTooLarge,
       },
       protected: false,
+    });
+    this.router.register({
+      path: '/refresh',
+      method: 'get',
+      handler: this.controller.getRefreshTokenFromCookie({
+        response: this.schema.authRefreshTokenSchema,
+      }),
+      summary: 'Get refresh token',
+      description: 'Provide the refresh token in the JSON body.',
+      operationId: `auth:get-refresh`,
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': { schema: this.schema.authRefreshTokenSchema },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: `refresh tokens`,
+          content: {
+            'application/json': {
+              schema: this.schema.authTokenResponseSchema,
+            },
+          },
+        },
+        401: this.router.errors.unauthorized,
+        404: this.router.errors.notFound,
+        400: this.router.errors.badRequest,
+        413: this.router.errors.payloadTooLarge,
+      },
+      protected: true,
     });
     this.router.register({
       path: '/verify/email',

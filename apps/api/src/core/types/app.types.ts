@@ -82,10 +82,10 @@ export interface AppConfig {
     verification: {
       /**
        * HMAC secret for verification codes.
-       * @type {string | undefined}
-       * @default undefined
+       * @type {string}
+       * @default secret
        */
-      otpSecret: string | undefined;
+      otpSecret: string;
       /**
        * @type {number}
        * @default 10
@@ -111,6 +111,18 @@ export interface AppConfig {
        * @default 5
        */
       maxSendsPerWindow: number;
+    };
+    cookie: {
+      /**
+       * @type {string}
+       * @default secret
+       */
+      secret: string;
+      /**
+       * @type {number}
+       * @default 604800
+       */
+      expiresInSeconds: number;
     };
   };
   database: {

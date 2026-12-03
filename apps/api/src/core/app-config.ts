@@ -30,12 +30,16 @@ const defaultConfig: AppConfig = {
       ipEmailBlockMs: 900_000,
     },
     verification: {
-      otpSecret: undefined,
+      otpSecret: 'secret',
       codeTtlMinutes: 10,
       maxFailedAttempts: 5,
       sendCooldownMs: 60_000,
       sendWindowMs: 3_600_000,
       maxSendsPerWindow: 5,
+    },
+    cookie: {
+      secret: 'secret',
+      expiresInSeconds: 604800,
     },
   },
   database: {
