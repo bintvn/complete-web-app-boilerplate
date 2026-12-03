@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "main": "dist/server.js",
   "scripts": {
-    "dev": "tsx watch --include ../../packages/shared/dist src/server.ts",
+    "dev": "tsx watch --include ../../packages/shared/dist --include ../../packages/email-template/dist src/server.ts",
     "generate:module": "tsx src/core/generator/generate-module.ts",
     "generate:openapi": "tsx src/core/generator/generate-openapi-document.ts",
     "build": "npm run clean:dist && npm run typecheck && npm run lint && tsc && npm run generate:openapi",

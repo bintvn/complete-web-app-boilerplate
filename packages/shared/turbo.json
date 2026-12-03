@@ -1,12 +1,24 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "clean:dist": {
       "cache": false
     },
     "build": {
-      "dependsOn": ["clean:dist", "^build"]
+      "dependsOn": [
+        "clean:dist",
+        "^build"
+      ]
+    },
+    "dev": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false,
+      "persistent": true
     }
   }
 }

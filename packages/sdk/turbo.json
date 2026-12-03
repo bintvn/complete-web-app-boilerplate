@@ -1,12 +1,30 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
+    "generate": {
+      "dependsOn": [
+        "@complete-web-app-boilerplate/api#build"
+      ],
+      "cache": false
+    },
     "build": {
-      "dependsOn": ["generate", "^build"]
+      "dependsOn": [
+        "generate",
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["generate", "^build"]
+      "dependsOn": [
+        "generate",
+        "^build"
+      ],
+      "cache": false
     }
   }
 }

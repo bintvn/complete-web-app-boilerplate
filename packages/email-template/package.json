@@ -9,7 +9,8 @@
     "build": "tsc",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev:compile": "tsc --watch"
   },
   "keywords": [],
   "author": "",
