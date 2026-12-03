@@ -52,6 +52,7 @@ export async function start() {
     }
 
     await seeds(container, dbMain.manager);
+    await container.securityModule.service.refreshCaches();
 
     const httpServer = new HTTPServer({
       cors: appConfig.cors,

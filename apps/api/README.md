@@ -8,4 +8,6 @@ Sign-in limits are stored in memory per API process. They reset on restart and a
 
 Browser origins are allowed only through the `allowed_origin` database table. Before the first browser login, insert an origin using a trusted database administration process (for example, `INSERT INTO allowed_origin (id, origin, allowed, disabled) VALUES (UUID(), 'https://admin.example.com', true, false);`). Use an exact origin without a trailing slash. Once access is configured, authorized users can manage origins through the security API. Configure each browser origin separately.
 
+Allowed origins and blocked IPs are cached in each API process. Security API changes refresh the cache in that process. Changes made directly in the database or by another process require a restart or an explicit `securityModule.service.refreshCaches()` call in each affected process. If a cache refresh fails, security checks using that cache return 503 until it is reloaded successfully.
+
 Refresh tokens rotate on every refresh. Clients must serialize refresh requests for a session and use the latest cookie after acquiring their lock. Reusing a rotated token revokes the session; a lost refresh response can require signing in again.
