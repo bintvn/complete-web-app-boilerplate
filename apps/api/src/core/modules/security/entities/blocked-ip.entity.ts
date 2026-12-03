@@ -11,7 +11,7 @@ export enum BlockedIPStatus {
   UNBLOCKED = 'unblocked',
 }
 
-@Entity('blocked_ip')
+@Entity('core__blocked_ip')
 export class BlockedIPEntity extends BaseEntity {
   @Column({
     name: 'ip',
@@ -19,6 +19,9 @@ export class BlockedIPEntity extends BaseEntity {
     length: 255,
   })
   ip: string;
+
+  @Column({ type: 'text', nullable: true, default: null })
+  reason: string | null;
 
   @Column({
     name: 'type',

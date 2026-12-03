@@ -60,7 +60,10 @@ export default class SecurityService extends BaseService<AllowedOriginEntity> {
     create: (data: CreateBlockedIPInput) =>
       this.serial(async () => {
         const result = await this.blockedIPRepository.save(
-          this.blockedIPRepository.create(data)
+          this.blockedIPRepository.create({
+            ...data,
+            reason: data.reason ?? null,
+          })
         );
         await this.loadBlockedIPs();
         return result;

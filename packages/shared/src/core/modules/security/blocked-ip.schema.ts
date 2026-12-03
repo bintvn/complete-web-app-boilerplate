@@ -8,6 +8,7 @@ export const blockedIPBaseSchema = baseSchema
   .extend({
     ip: z.string(),
     type: z.enum(['ipv4', 'ipv6']),
+    reason: z.string().nullable(),
   })
   .openapi('BlockedIPBase');
 export type BlockedIPBaseSchema = z.infer<typeof blockedIPBaseSchema>;
@@ -18,6 +19,7 @@ export type BlockedIPSchema = z.infer<typeof blockedIPSchema>;
 export const createBlockedIPSchema = z.strictObject({
   ip: z.string().trim().min(1).max(255),
   type: z.enum(['ipv4', 'ipv6']),
+  reason: z.string().nullable().optional(),
 });
 export const updateBlockedIPSchema = createBlockedIPSchema.partial();
 export const lookupBlockedIPSchema = createBlockedIPSchema.pick({ ip: true });

@@ -1,7 +1,7 @@
 import { Column, Entity } from 'typeorm';
 import { BaseEntity } from '../../../base.entity.js';
 
-@Entity('allowed_origin')
+@Entity('core__allowed_origin')
 export class AllowedOriginEntity extends BaseEntity {
   @Column({
     name: 'allowed',
