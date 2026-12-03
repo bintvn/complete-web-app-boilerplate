@@ -2,9 +2,10 @@ import { BaseService } from '../../base.service.js';
 import {
   EntityManager,
   In,
-  IsNull,
   type FindManyOptions,
   type Repository,
+  type EntitySubscriberInterface,
+  type QueryRunner,
 } from 'typeorm';
 import type RoleService from '../role/role.service.js';
 import type { MainContainer } from '../../types/app.types.js';
@@ -41,6 +42,12 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     role: RoleEntity;
     module: ModuleEntity;
   })[] = [];
+  private readonly pendingRefresh = new WeakMap<
+    QueryRunner,
+    { modules: boolean; accessControls: boolean }
+  >();
+  private refreshSubscriber?: EntitySubscriberInterface;
+  private cacheRefresh: Promise<void> = Promise.resolve();
 
   constructor(
     readonly repository: Repository<AccessControlEntity>,
@@ -50,10 +57,10 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     super(repository);
   }
 
-  create(data: CreateAccessControl, manager?: EntityManager) {
+  async create(data: CreateAccessControl, manager?: EntityManager) {
     manager = manager || this.manager;
 
-    return manager.transaction(async (manager) => {
+    const result = await manager.transaction(async (manager) => {
       const accessControlRepository = manager.getRepository(
         this.repository.target
       );
@@ -73,15 +80,41 @@ export default class AccessControlService extends BaseService<AccessControlEntit
 
       return await accessControlRepository.save(accessControl);
     });
+    await this.refreshAfterWrite(manager, false, true);
+    return result;
   }
 
-  async updateAccessControl(id: string, data: UpdateAccessControl) {
+  async update(id: string, data: UpdateAccessControl, manager?: EntityManager) {
+    manager = manager || this.manager;
+
     const { roleId, moduleId, ...permissions } = data;
-    return this.update(id, {
-      ...permissions,
-      ...(roleId !== undefined && { role: { id: roleId } }),
-      ...(moduleId !== undefined && { module: { id: moduleId } }),
-    });
+    const result = await manager
+      .getRepository(this.repository.target)
+      .update(id, {
+        ...permissions,
+        ...(roleId !== undefined && { role: { id: roleId } }),
+        ...(moduleId !== undefined && { module: { id: moduleId } }),
+      });
+
+    await this.refreshAfterWrite(manager, false, true);
+
+    return result;
+  }
+
+  async delete(id: string, manager?: EntityManager) {
+    manager = manager || this.manager;
+
+    const result = await manager
+      .getRepository(this.repository.target)
+      .delete(id);
+
+    await this.refreshAfterWrite(manager, false, true);
+
+    return typeof result.affected === 'number'
+      ? result.affected > 0
+        ? true
+        : false
+      : false;
   }
 
   async getModules(entityManager?: EntityManager) {
@@ -95,9 +128,15 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       relations: { routes: true },
     });
 
-    this.modules = await this.getModules(entityManager);
-
-    return modules as (ModuleEntity & { routes: ModuleRouteEntity[] })[];
+    const result = modules as (ModuleEntity & {
+      routes: ModuleRouteEntity[];
+    })[];
+    if (entityManager.queryRunner?.isTransactionActive) {
+      this.scheduleRefresh(entityManager.queryRunner, true, false);
+    } else {
+      this.modules = result;
+    }
+    return result;
   }
 
   async getAll(
@@ -127,18 +166,82 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       },
     });
 
-    this.accessControls = accessControls as (AccessControlEntity & {
+    return accessControls as (AccessControlEntity & {
       role: RoleEntity;
       module: ModuleEntity;
     })[];
-
-    return this.accessControls;
   }
 
-  seed(entityManager?: EntityManager) {
+  private scheduleRefresh(
+    runner: QueryRunner,
+    modules: boolean,
+    accessControls: boolean
+  ) {
+    const pending = this.pendingRefresh.get(runner) ?? {
+      modules: false,
+      accessControls: false,
+    };
+    pending.modules ||= modules;
+    pending.accessControls ||= accessControls;
+    this.pendingRefresh.set(runner, pending);
+    if (!this.refreshSubscriber) {
+      this.refreshSubscriber = {
+        afterTransactionCommit: async ({ queryRunner }) => {
+          if (queryRunner.isTransactionActive) return;
+          const refresh = this.pendingRefresh.get(queryRunner);
+          if (!refresh) return;
+          this.pendingRefresh.delete(queryRunner);
+          await this.refreshCaches(
+            queryRunner.manager,
+            refresh.modules,
+            refresh.accessControls
+          );
+        },
+        afterTransactionRollback: ({ queryRunner }) => {
+          if (!queryRunner.isTransactionActive)
+            this.pendingRefresh.delete(queryRunner);
+        },
+      };
+      this.manager.dataSource.subscribers.push(this.refreshSubscriber);
+    }
+  }
+
+  private async refreshCaches(
+    manager: EntityManager,
+    modules: boolean,
+    accessControls: boolean
+  ) {
+    const refresh = this.cacheRefresh.then(async () => {
+      try {
+        if (modules) await this.getModules(manager);
+        if (accessControls)
+          this.accessControls = await this.getAll(undefined, manager);
+      } catch (error) {
+        if (modules) this.modules = [];
+        if (accessControls) this.accessControls = [];
+        throw error;
+      }
+    });
+    this.cacheRefresh = refresh.catch(() => {});
+    await refresh;
+  }
+
+  private async refreshAfterWrite(
+    manager: EntityManager,
+    modules: boolean,
+    accessControls: boolean
+  ) {
+    if (manager.queryRunner?.isTransactionActive) {
+      this.scheduleRefresh(manager.queryRunner, modules, accessControls);
+      return;
+    }
+    await this.refreshCaches(manager, modules, accessControls);
+  }
+
+  async seed(entityManager?: EntityManager) {
     entityManager = entityManager || this.manager;
 
-    return entityManager.transaction(async (entityManager) => {
+    await entityManager.transaction(async (entityManager) => {
       const accessControlRepository = entityManager.getRepository(
         this.repository.target
       );
@@ -207,10 +310,8 @@ export default class AccessControlService extends BaseService<AccessControlEntit
 
         console.log(`Access controls seeded: ${result.length.toString()}`);
       }
-
-      await this.getModules(entityManager);
-      await this.getAll(undefined, entityManager);
     });
+    await this.refreshAfterWrite(entityManager, true, true);
   }
 
   seedModules(container: MainContainer, manager?: EntityManager) {
@@ -336,16 +437,14 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     });
   }
 
-  async getRouteProtected(moduleCode: string, method: string, path: string) {
-    const route = await this.manager
-      .getRepository(this.dependencies.entities.ModuleRouteEntity)
-      .findOne({
-        where: {
-          module: { code: moduleCode },
-          method: method.toUpperCase(),
-          path,
-        },
-      });
+  getRouteProtected(moduleCode: string, method: string, path: string) {
+    const route = this.modules
+      .find((module) => module.code === moduleCode)
+      ?.routes.find(
+        (item) =>
+          item.method.toUpperCase() === method.toUpperCase() &&
+          item.path === path
+      );
     return route?.protected;
   }
 
@@ -353,7 +452,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     route: { moduleCode: string; routePath: string },
     accessRole?: string
   ) {
-    return async (
+    return (
       request: AuthenticatedRequest,
       response: Response<unknown, BearerAuthLocals>,
       next: NextFunction
@@ -405,15 +504,12 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           return;
         }
 
-        const modules = await this.repository.manager
-          .getRepository(this.dependencies.entities.ModuleEntity)
-          .find({
-            where: {
-              code: route.moduleCode,
-              disabled: false,
-              deletedAt: IsNull(),
-            },
-          });
+        const modules = this.modules.filter(
+          (module) =>
+            module.code === route.moduleCode &&
+            !module.disabled &&
+            !module.deletedAt
+        );
 
         const module = modules.length === 1 ? modules[0] : undefined;
 
@@ -426,14 +522,13 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           return;
         }
 
-        const accessControls = await this.repository.find({
-          where: {
-            module: { id: module.id },
-            role: { slug: In(roleSlugs) },
-            disabled: false,
-            deletedAt: IsNull(),
-          },
-        });
+        const accessControls = this.accessControls.filter(
+          (accessControl) =>
+            accessControl.module.id === module.id &&
+            roleSlugs.includes(accessControl.role.slug) &&
+            !accessControl.disabled &&
+            !accessControl.deletedAt
+        );
 
         if (!accessControls.some((ac) => ac[permission])) {
           next(

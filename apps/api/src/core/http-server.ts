@@ -70,7 +70,6 @@ export default class HTTPServer {
   private authModule?: AuthModule;
   private accessControlModule?: AccessControlModule;
   private document?: ReturnType<OpenApiGeneratorV31['generateDocument']>;
-  private registryUpdate: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: HTTPServerOptions) {
     this.authModule = options.authModule;
@@ -84,7 +83,7 @@ export default class HTTPServer {
     this.isStarting = true;
 
     try {
-      await this.rebuildApp();
+      this.rebuildApp();
 
       await new Promise<void>((resolve, reject) => {
         if (!this.express) {
@@ -172,8 +171,8 @@ export default class HTTPServer {
     await this.start();
   }
 
-  private async rebuildApp(): Promise<void> {
-    await this.queueOpenapiRebuild();
+  private rebuildApp(): void {
+    this.rebuildOpenapiRegistry();
 
     const app = express();
 
@@ -256,27 +255,19 @@ export default class HTTPServer {
           moduleCode: router.name,
           routePath: route.path,
         });
-        const resolveProtection: RequestHandler = async (
+        const resolveProtection: RequestHandler = (
           _request,
           response,
           next
         ) => {
-          let isProtected = route.protected ?? false;
-          if (this.accessControlModule) {
-            try {
-              isProtected =
-                (await this.accessControlModule.service.getRouteProtected(
-                  router.name,
-                  route.method,
-                  route.path
-                )) ?? isProtected;
-            } catch (error) {
-              console.error(
-                'Failed to read route protection; using router configuration',
-                error
-              );
-            }
-          }
+          const isProtected =
+            this.accessControlModule?.service.getRouteProtected(
+              router.name,
+              route.method,
+              route.path
+            ) ??
+            route.protected ??
+            false;
           response.locals.routeProtected = isProtected;
           if (isProtected && !authMiddleware) {
             next(new UnauthorizedError('Authentication is unavailable'));
@@ -310,7 +301,7 @@ export default class HTTPServer {
   }
 
   public module = {
-    add: (module: BaseModule | BaseModule[]): Promise<void> => {
+    add: (module: BaseModule | BaseModule[]): void => {
       const modules = Array.isArray(module) ? module : [module];
 
       for (const module of modules) {
@@ -319,9 +310,9 @@ export default class HTTPServer {
         if (module.router) this.router.add(module.router);
       }
 
-      return this.queueOpenapiRebuild();
+      this.rebuildOpenapiRegistry();
     },
-    delete: (module: BaseModule | BaseModule[]): Promise<void> => {
+    delete: (module: BaseModule | BaseModule[]): void => {
       const modules = Array.isArray(module) ? module : [module];
       const moduleNotFound: BaseModule[] = [];
 
@@ -343,7 +334,7 @@ export default class HTTPServer {
         if (module.router) this.router.delete(module.router);
       }
 
-      return this.queueOpenapiRebuild();
+      this.rebuildOpenapiRegistry();
     },
   };
 
@@ -381,14 +372,6 @@ export default class HTTPServer {
       this.openApiRegistry.definitions
     ).generateDocument(this.options.openapiGenerateDocumentConfig);
     return this.document;
-  }
-
-  private queueOpenapiRebuild(): Promise<void> {
-    const update = this.registryUpdate.then(() => {
-      this.rebuildOpenapiRegistry();
-    });
-    this.registryUpdate = update.catch(() => {});
-    return update;
   }
 
   private rebuildOpenapiRegistry() {

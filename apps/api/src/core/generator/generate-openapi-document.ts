@@ -8,6 +8,7 @@ import createCoreContainer from '../bootstrap.js';
 import createAppContainer from '../../bootstrap.js';
 import HTTPServer from '../http-server.js';
 import packageJson from '../../../../../package.json' with { type: 'json' };
+import seeds from '../seed.js';
 
 /** Builds the application registry and writes its OpenAPI document without starting the server. */
 async function generateOpenapiDocument() {
@@ -15,9 +16,14 @@ async function generateOpenapiDocument() {
   const coreContainer = createCoreContainer(appConfig, dbMain);
   const appContainer = createAppContainer(appConfig, dbMain);
   const container = { ...coreContainer, ...appContainer };
+
   registerModuleEntities(dbMain, coreContainer, appContainer);
+
   try {
     await dbMain.initialize();
+    await seeds(container, dbMain.manager);
+    await coreContainer.accessControlModule.service.getModules();
+
     const httpServer = new HTTPServer({
       host: appConfig.server.host,
       port: appConfig.server.port,
@@ -28,7 +34,9 @@ async function generateOpenapiDocument() {
         servers: [{ url: '/' }],
       },
     });
-    await httpServer.module.add(Object.values(container));
+
+    httpServer.module.add(Object.values(container));
+
     const openApiDocument = httpServer.generateDocument();
     const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
 

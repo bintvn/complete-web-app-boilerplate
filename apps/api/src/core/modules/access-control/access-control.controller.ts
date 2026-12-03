@@ -36,8 +36,8 @@ export default class AccessControlController extends BaseController {
           canCreate: accessControl.canCreate,
           canUpdate: accessControl.canUpdate,
           canDelete: accessControl.canDelete,
-          roleId: accessControl.role?.id,
-          moduleId: accessControl.module?.id,
+          roleId: accessControl.role.id,
+          moduleId: accessControl.module.id,
         })
       ),
     });
@@ -74,7 +74,7 @@ export default class AccessControlController extends BaseController {
     return async (request: Request<{ id: string }>, response: Response) => {
       const id = parsePatchId(request.params.id);
       const data = parseBody(schema, request.body);
-      await this.service.updateAccessControl(id, data);
+      await this.service.update(id, data);
 
       response.status(204).send();
     };

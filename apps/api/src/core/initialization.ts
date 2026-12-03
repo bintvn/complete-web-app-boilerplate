@@ -53,7 +53,7 @@ export async function start() {
       },
     });
 
-    await httpServer.module.add(Object.values(container));
+    httpServer.module.add(Object.values(container));
 
     await httpServer.start();
 
