@@ -10,7 +10,7 @@ import { sessionBaseSchema, SessionBaseSchema } from '../auth/schema.js';
 
 extendZodWithOpenApi(z);
 
-const { name, email, password } = commonSchema;
+const { name, email } = commonSchema;
 
 export const userBaseSchema = baseSchema
   .extend({
@@ -42,7 +42,6 @@ export const createUserSchema = z.strictObject({
   isEmailVerified: z.boolean().optional(),
   name,
   email,
-  password,
   roleIds: z.uuid().array().optional(),
 });
 export const updateUserSchema = createUserSchema.partial();

@@ -5,7 +5,6 @@ import {
   type UpdateUser,
 } from '@complete-web-app-boilerplate/shared/core/modules/user';
 import { BaseService } from '../../../core/base.service.js';
-import passwordUtil from '../../utils/password.util.js';
 import type { RoleEntity } from '../role/entities/index.js';
 import { AppError, NotFoundError } from '../../../core/errors.js';
 import type { RoleUserEntity } from '../role/entities/role-user.entity.js';
@@ -49,7 +48,10 @@ export default class UserService extends BaseService<
     });
   }
 
-  create(data: CreateUser, entityManager?: EntityManager) {
+  create(
+    data: CreateUser & { passwordHash?: string },
+    entityManager?: EntityManager
+  ) {
     entityManager = entityManager || this.manager;
 
     return entityManager.transaction(async (entityManager) => {
@@ -83,14 +85,10 @@ export default class UserService extends BaseService<
         roleIdsToCreate.push(role.id);
       }
 
-      let passwordHash: string | undefined;
-
-      if (data.password) passwordHash = await passwordUtil.hash(data.password);
-
       const userRecord = repository.create({
         name: data.name,
         email: data.email,
-        passwordHash,
+        passwordHash: data.passwordHash,
       });
 
       const user = await repository.save(userRecord);
@@ -125,14 +123,18 @@ export default class UserService extends BaseService<
     });
   }
 
-  async update(id: string, data: UpdateUser, entityManager?: EntityManager) {
+  async update(
+    id: string,
+    data: UpdateUser & { passwordHash?: string },
+    entityManager?: EntityManager
+  ) {
     entityManager = entityManager || this.manager;
     const partial: Partial<UserEntity> = {};
 
     if (data.name !== undefined) partial.name = data.name;
     if (data.email !== undefined) partial.email = data.email;
-    if (data.password !== undefined)
-      partial.passwordHash = await passwordUtil.hash(data.password);
+    if (data.passwordHash !== undefined)
+      partial.passwordHash = data.passwordHash;
 
     return await entityManager.transaction(async (entityManager) => {
       const repository = entityManager.getRepository(this.repository.target);

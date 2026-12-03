@@ -51,6 +51,7 @@ export default class RoleService extends BaseService<RoleEntity> {
       });
     });
   }
+
   seed(entityManager?: EntityManager) {
     entityManager = entityManager || this.manager;
 

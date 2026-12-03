@@ -6,10 +6,6 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
-import {
-  hash as hashPassword,
-  verify as verifyPassword,
-} from '@node-rs/argon2';
 import jwt from 'jsonwebtoken';
 import type { JwtPayload, SignOptions } from 'jsonwebtoken';
 import {
@@ -51,6 +47,7 @@ import type {
   SignInInput,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import type { VerificationEntity } from './entities/verification.entity.js';
+import { hash, verify } from '@node-rs/argon2';
 
 const EMAIL_VERIFICATION_PURPOSE = 'verify_email';
 const EMAIL_CHANGE_PURPOSE = 'change_email';
@@ -140,9 +137,10 @@ export class AuthService extends CoreBaseService {
 
         return await this.userService.create(
           {
+            isEmailVerified: false,
             name: input.name.trim(),
             email: normalizedEmail,
-            password: input.password,
+            passwordHash: await this.password.hash(input.password),
             roleIds: [role.id],
           },
           manager
@@ -194,7 +192,7 @@ export class AuthService extends CoreBaseService {
       if (!user.passwordHash)
         throw new AuthError('Password not set', 401, 'INVALID_CREDENTIALS');
 
-      const isPasswordValid = await verifyPassword(
+      const isPasswordValid = await this.password.verify(
         user.passwordHash,
         input.password
       );
@@ -518,7 +516,7 @@ export class AuthService extends CoreBaseService {
         );
 
       if (user.passwordHash) {
-        const isOldPasswordValid = await verifyPassword(
+        const isOldPasswordValid = await this.password.verify(
           user.passwordHash,
           input.oldPassword
         );
@@ -532,7 +530,7 @@ export class AuthService extends CoreBaseService {
       } else
         throw new AuthError('Invalid old password', 403, 'INVALID_CREDENTIALS');
 
-      user.passwordHash = await hashPassword(input.newPassword);
+      user.passwordHash = await this.password.hash(input.newPassword);
       await users.save(user);
 
       if (input.revokeOtherSessions !== false)
@@ -709,7 +707,7 @@ export class AuthService extends CoreBaseService {
     token: string,
     newPassword: string
   ): Promise<void> {
-    const passwordHash = await hashPassword(newPassword);
+    const passwordHash = await this.password.hash(newPassword);
     const completed = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
@@ -1237,6 +1235,27 @@ export class AuthService extends CoreBaseService {
     );
   }
 
+  private password = {
+    hash: async (plainPassword: string) => {
+      const passwordHash = await hash(plainPassword, {
+        memoryCost: 19456,
+        timeCost: 2,
+        outputLen: 32,
+        parallelism: 1,
+      });
+
+      return passwordHash;
+    },
+    verify: async (storedHash: string, plainPassword: string) => {
+      try {
+        return await verify(storedHash, plainPassword);
+      } catch (error: unknown) {
+        console.log(error);
+
+        return false;
+      }
+    },
+  };
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
   }
