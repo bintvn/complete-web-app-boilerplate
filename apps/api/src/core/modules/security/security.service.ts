@@ -21,6 +21,14 @@ export default class SecurityService extends BaseService<AllowedOriginEntity> {
     getAll: () => this.getAll(),
     getByID: (id: string) => this.get(id),
     getByOrigin: (origin: string) => this.getBy({ origin }),
+    isAllowed: async (origin: string) =>
+      Boolean(
+        await this.repository.findOneBy({
+          origin,
+          allowed: true,
+          disabled: false,
+        })
+      ),
     create: (data: CreateAllowedOriginInput) => this.create(data),
     update: async (id: string, data: UpdateAllowedOriginInput) => {
       const result = await this.update(id, data);
@@ -33,6 +41,10 @@ export default class SecurityService extends BaseService<AllowedOriginEntity> {
     getAll: () => this.blockedIPRepository.find(),
     getByID: (id: string) => this.blockedIPRepository.findOneBy({ id }),
     getByIP: (ip: string) => this.blockedIPRepository.findOneBy({ ip }),
+    isBlocked: async (ip: string) =>
+      Boolean(
+        await this.blockedIPRepository.findOneBy({ ip, disabled: false })
+      ),
     create: (data: CreateBlockedIPInput) =>
       this.blockedIPRepository.save(this.blockedIPRepository.create(data)),
     update: async (id: string, data: UpdateBlockedIPInput) => {

@@ -46,6 +46,7 @@ export async function start() {
       cookiesOptions: appConfig.auth.cookie,
       host: appConfig.server.host,
       accessControlModule: container.accessControlModule,
+      securityModule: container.securityModule,
       authModule: container.authModule,
       openapiGenerateDocumentConfig: {
         openapi: '3.1.1',

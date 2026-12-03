@@ -48,8 +48,12 @@ The API returns `400 EMAIL_VERIFICATION_INVALID` for a well-formed code that can
 
 ### Cross-site auth cookies
 
-Configure `CORS_ALLOWED_ORIGINS` with the exact HTTPS origins of browser clients,
-and set strong `COOKIE_SECRET`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET` values.
+With the security module enabled, add the exact HTTPS origins of browser clients
+to allowed origins with `allowed: true` and `disabled: false`. CORS and auth
+cookie checks use these database records, and active blocked IP records reject
+requests. When the security module is not provided, configure
+`CORS_ALLOWED_ORIGINS` instead. Set strong `COOKIE_SECRET`, `JWT_ACCESS_SECRET`,
+and `JWT_REFRESH_SECRET` values.
 Login and refresh set a signed, HttpOnly cookie named by `auth.cookie.name` with
 `SameSite=None; Secure`. Cross-site use requires HTTPS and browser requests must
 include credentials. Browsers that block third-party cookies may prevent login

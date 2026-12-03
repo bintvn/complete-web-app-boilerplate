@@ -58,7 +58,8 @@ export class AuthController extends BaseController {
     response: z.ZodType<AuthAccessToken>;
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
-      this.checkOrigin(req, false);
+      this.checkOrigin(req, res, false);
+
       const parsed = schema.input.parse(req.body);
       const result = await this.authService.signin(
         {
@@ -89,7 +90,7 @@ export class AuthController extends BaseController {
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
       const cookie = this.readRefreshCookie(req);
-      this.checkOrigin(req, cookie !== undefined);
+      this.checkOrigin(req, res, cookie !== undefined);
       const body = schema.input.parse(req.body ?? {});
       const refreshToken = cookie?.refreshToken ?? body.refreshToken;
       if (!refreshToken)
@@ -121,7 +122,7 @@ export class AuthController extends BaseController {
   }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      this.checkOrigin(req, true);
+      this.checkOrigin(req, res, true);
       const refreshToken = this.readRefreshCookie(req);
       if (!refreshToken)
         throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
@@ -165,7 +166,7 @@ export class AuthController extends BaseController {
   public signout = (schema: { response: z.ZodType<AuthSuccess> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      this.checkOrigin(req, false);
+      this.checkOrigin(req, res, false);
       await this.authService.signout(auth.sid, auth.sub);
       this.clearRefreshCookie(res);
 
@@ -176,7 +177,7 @@ export class AuthController extends BaseController {
   public signoutAll = (schema: { response: z.ZodType<AuthSuccess> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      this.checkOrigin(req, false);
+      this.checkOrigin(req, res, false);
       await this.authService.signoutAll(auth.sub);
       this.clearRefreshCookie(res);
 
@@ -348,12 +349,14 @@ export class AuthController extends BaseController {
     };
   };
 
-  private checkOrigin(req: Request, required: boolean): void {
+  private checkOrigin(req: Request, res: Response, required: boolean): void {
     const origin = req.get('origin');
-    if (
-      (!origin && required) ||
-      (origin && !this.config.allowedOrigins.includes(origin))
-    )
+    const securityOriginAllowed: unknown = res.locals.securityOriginAllowed;
+    const allowed =
+      typeof securityOriginAllowed === 'boolean'
+        ? securityOriginAllowed
+        : Boolean(origin && this.config.allowedOrigins.includes(origin));
+    if ((!origin && required) || (origin && !allowed))
       throw new ForbiddenError('Origin not allowed', 'ORIGIN_NOT_ALLOWED');
   }
 

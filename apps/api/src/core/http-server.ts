@@ -19,6 +19,7 @@ import {
   AuthError,
   BadRequestError,
   ConflictError,
+  ForbiddenError,
   InternalServerError,
   UnauthorizedError,
   isAppError,
@@ -34,6 +35,7 @@ import {
 } from '@asteasolutions/zod-to-openapi';
 import type AuthModule from './modules/auth/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
+import type SecurityModule from './modules/security/index.js';
 import type BaseModule from './base.module.js';
 import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
 import cookieParser from 'cookie-parser';
@@ -57,6 +59,7 @@ export interface HTTPServerOptions {
   openapiGenerateDocumentConfig: OpenAPIObjectConfigV31;
   authModule?: AuthModule;
   accessControlModule?: AccessControlModule;
+  securityModule?: SecurityModule;
 }
 
 export default class HTTPServer {
@@ -181,7 +184,8 @@ export default class HTTPServer {
 
     app.set('trust proxy', 1);
     app.use(helmet());
-    app.use(cors(this.options.cors));
+    app.use(this.blockedIPMiddleware.bind(this));
+    app.use(this.corsMiddleware.bind(this));
     app.use(compression());
     app.use(cookieParser(this.options.cookiesOptions.secret));
     app.use(
@@ -237,6 +241,67 @@ export default class HTTPServer {
 
     this.express = app;
     this.initialized = true;
+  }
+
+  private async blockedIPMiddleware(
+    request: Request,
+    _response: Response,
+    next: NextFunction
+  ): Promise<void> {
+    const security = this.options.securityModule?.service;
+
+    if (!security || !request.ip) {
+      next();
+
+      return;
+    }
+
+    try {
+      const ip = request.ip;
+      const normalized = ip.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+
+      if (
+        (await security.blockedIP.isBlocked(ip)) ||
+        (normalized !== ip && (await security.blockedIP.isBlocked(normalized)))
+      ) {
+        throw new ForbiddenError('IP address is blocked', 'IP_BLOCKED');
+      }
+
+      next();
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  private async corsMiddleware(
+    request: Request,
+    response: Response,
+    next: NextFunction
+  ): Promise<void> {
+    const security = this.options.securityModule?.service;
+
+    if (!security) {
+      cors(this.options.cors)(request, response, next);
+
+      return;
+    }
+
+    try {
+      const origin = request.get('origin');
+      const allowed = origin
+        ? await security.allowedOrigin.isAllowed(origin)
+        : false;
+
+      response.locals.securityOriginAllowed = allowed;
+
+      cors({ ...this.options.cors, origin: allowed ? origin : false })(
+        request,
+        response,
+        next
+      );
+    } catch (error) {
+      next(error);
+    }
   }
 
   private routerToExpressRouter(router: Router): ExpressRouter {
