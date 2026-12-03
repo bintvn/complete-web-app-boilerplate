@@ -306,6 +306,29 @@ export class AuthService extends CoreBaseService {
     return result.tokens;
   }
 
+  public async validateRefreshTokenForSession(
+    token: string,
+    userId: string,
+    sessionId: string
+  ): Promise<void> {
+    const payload = this.verifyRefreshToken(token);
+
+    if (payload.sub !== userId || payload.sid !== sessionId)
+      throw new AuthError('Invalid refresh token', 401, 'TOKEN_INVALID');
+
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId, user: { id: userId } },
+    });
+
+    if (
+      !session ||
+      session.revokedAt !== null ||
+      session.expiresAt.getTime() <= Date.now() ||
+      session.refreshTokenHash !== this.hashToken(token)
+    )
+      throw new AuthError('Invalid refresh token', 401, 'TOKEN_INVALID');
+  }
+
   public verifyAccessToken(accessToken: string): AccessTokenPayload {
     try {
       const decoded = jwt.verify(accessToken, this.config.accessSecret, {

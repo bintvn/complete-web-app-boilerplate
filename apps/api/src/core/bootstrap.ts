@@ -35,7 +35,17 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const authModule = new AuthModule({
     dataSource,
     routePath: '/auth',
-    config: { ...config.auth, isDev: config.isDev },
+    config: {
+      ...config.auth,
+      isDev: config.isDev,
+      allowedOrigins: Array.isArray(config.cors?.origin)
+        ? config.cors.origin.filter(
+            (origin): origin is string => typeof origin === 'string'
+          )
+        : typeof config.cors?.origin === 'string'
+          ? [config.cors.origin]
+          : [],
+    },
     mailService: emailModule.service,
     userService: userModule.service,
     userSchema: userModule.schema,

@@ -6,7 +6,7 @@ import { client } from '@complete-web-app-boilerplate/sdk/client.gen';
 import {
   authMe,
   authRefresh,
-  authResendVerification,
+  authResendVerifyEmail,
   authSession,
   authSignIn,
   authSignOut,
@@ -33,13 +33,18 @@ async function refresh(): Promise<string | null> {
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
-        const result = await authRefresh();
+        if (!navigator.locks)
+          throw new Error('Web Locks API is required to refresh safely');
+        const result = await navigator.locks.request(
+          'auth-refresh:' + (import.meta.env.VITE_API_URL ?? location.origin),
+          () => authRefresh()
+        );
         if (result.error || !result.data) {
           accessToken = null;
           onExpired?.();
           return null;
         }
-        accessToken = result.data.data.accessToken;
+        accessToken = result.data.accessToken;
         return accessToken;
       } finally {
         refreshPromise = null;
@@ -84,10 +89,8 @@ client.interceptors.response.use(async (response, request) => {
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthMeResponse['data'] | null>(null);
-  const [session, setSession] = useState<AuthSessionResponse['data'] | null>(
-    null
-  );
+  const [user, setUser] = useState<AuthMeResponse | null>(null);
+  const [session, setSession] = useState<AuthSessionResponse | null>(null);
   const [initializing, setInitializing] = useState(true);
   useEffect(() => {
     let active = true;
@@ -104,8 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             authMe(),
             authSession(),
           ]);
-          const nextUser = check(me).data;
-          const nextSession = check(currentSession).data;
+          const nextUser = check(me);
+          const nextSession = check(currentSession);
           if (active) {
             setUser(nextUser);
             setSession(nextSession);
@@ -128,14 +131,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session,
     async signIn(input) {
       const result = check(await authSignIn({ body: input }));
-      accessToken = result.data.accessToken;
+      accessToken = result.accessToken;
       try {
         const [me, currentSession] = await Promise.all([
           authMe(),
           authSession(),
         ]);
-        const nextUser = check(me).data;
-        const nextSession = check(currentSession).data;
+        const nextUser = check(me);
+        const nextSession = check(currentSession);
         setUser(nextUser);
         setSession(nextSession);
       } catch (error) {
@@ -148,7 +151,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       check(await authSignUp({ body: input }));
     },
     async resendVerification(email) {
-      check(await authResendVerification({ body: { email } }));
+      check(await authResendVerifyEmail({ body: { email } }));
     },
     async verifyEmail(email, code) {
       check(await authVerifyEmail({ body: { email, code } }));

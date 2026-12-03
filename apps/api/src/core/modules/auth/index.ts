@@ -37,7 +37,7 @@ import { SessionEntity, VerificationEntity } from './entities/index.js';
 import type { DataSource } from 'typeorm';
 
 export interface AuthModuleOptions extends BaseModuleOptions {
-  config: AppConfig['auth'] & { isDev: boolean };
+  config: AppConfig['auth'] & { isDev: boolean; allowedOrigins: string[] };
   mailService: MailService;
   userService: UserService;
   userSchema: UserModule['schema'];
@@ -141,7 +141,7 @@ export default class AuthModule extends BaseModule {
       method: 'post',
       handler: this.controller.signin({
         input: this.schema.signInSchema,
-        response: this.schema.authTokensSchema,
+        response: this.schema.authAccessTokenSchema,
       }),
       summary: 'Sign in',
       operationId: `auth:sign-in`,
@@ -153,10 +153,10 @@ export default class AuthModule extends BaseModule {
       },
       responses: {
         200: {
-          description: `Access and refresh tokens.`,
+          description: `Access token; refresh token is set in a cookie.`,
           content: {
             'application/json': {
-              schema: this.schema.authTokensSchema,
+              schema: this.schema.authAccessTokenSchema,
             },
           },
         },
@@ -175,13 +175,14 @@ export default class AuthModule extends BaseModule {
         response: this.schema.authAccessTokenSchema,
       }),
       summary: 'Refresh access and refresh tokens',
-      description: 'Provide the refresh token in the JSON body.',
+      description:
+        'Uses the refresh cookie, or the optional refresh token in the JSON body.',
       operationId: `auth:refresh`,
       request: {
         body: {
-          required: true,
+          required: false,
           content: {
-            'application/json': { schema: this.schema.authAccessTokenSchema },
+            'application/json': { schema: this.schema.refreshSchema },
           },
         },
       },
@@ -190,7 +191,7 @@ export default class AuthModule extends BaseModule {
           description: `Access token.`,
           content: {
             'application/json': {
-              schema: this.schema.authTokenResponseSchema,
+              schema: this.schema.authAccessTokenSchema,
             },
           },
         },
@@ -208,22 +209,15 @@ export default class AuthModule extends BaseModule {
         response: this.schema.authRefreshTokenSchema,
       }),
       summary: 'Get refresh token',
-      description: 'Provide the refresh token in the JSON body.',
+      description:
+        'Returns the refresh token for the authenticated session from its cookie.',
       operationId: `auth:get-refresh`,
-      request: {
-        body: {
-          required: true,
-          content: {
-            'application/json': { schema: this.schema.authRefreshTokenSchema },
-          },
-        },
-      },
       responses: {
         200: {
           description: `refresh tokens`,
           content: {
             'application/json': {
-              schema: this.schema.authTokenResponseSchema,
+              schema: this.schema.authRefreshTokenSchema,
             },
           },
         },

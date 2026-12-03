@@ -25,6 +25,7 @@ async function generateOpenapiDocument() {
     await coreContainer.accessControlModule.service.getModules();
 
     const httpServer = new HTTPServer({
+      cookiesOptions: appConfig.auth.cookie,
       host: appConfig.server.host,
       port: appConfig.server.port,
       accessControlModule: coreContainer.accessControlModule,

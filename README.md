@@ -45,3 +45,19 @@ After registration, call `/auth/verify/email/resend` to request the first code. 
 Submit the code as a six-digit string. Codes expire after 10 minutes and allow at most five attempts. Sending is limited to once per minute and five times in a rolling hour per account, starting with the first code request. Issuing a new code invalidates the previous one.
 
 The API returns `400 EMAIL_VERIFICATION_INVALID` for a well-formed code that cannot be used and `400 VALIDATION_ERROR` for invalid request fields. After verification, call `POST /auth/sign-in` to create a session. A correct password for a pending account returns `400 EMAIL_NOT_VERIFIED`.
+
+### Cross-site auth cookies
+
+Configure `CORS_ALLOWED_ORIGINS` with the exact HTTPS origins of browser clients,
+and set strong `COOKIE_SECRET`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET` values.
+Login and refresh set a signed, HttpOnly cookie named by `auth.cookie.name` with
+`SameSite=None; Secure`. Cross-site use requires HTTPS and browser requests must
+include credentials. Browsers that block third-party cookies may prevent login
+persistence; use a same-site deployment or adjust the browser's cookie policy.
+Cookie-bearing refresh requests require an allowed `Origin`; non-browser clients
+may send a refresh token in the optional JSON body without an Origin or cookie.
+GET `/auth/refresh` also requires a valid access token for the same session and
+returns the refresh token to the caller, so treat its response as a credential.
+The admin client uses Web Locks to serialize refresh across tabs and requires a
+browser with Web Locks support in a secure context. Other clients must likewise
+serialize refresh requests for each session to avoid triggering reuse detection.

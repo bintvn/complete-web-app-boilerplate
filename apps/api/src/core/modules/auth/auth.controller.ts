@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import type { AuthService } from './auth.service.js';
 import type { SessionEntity } from './entities/index.js';
-import { AuthError } from '../../errors.js';
+import { AuthError, ForbiddenError } from '../../errors.js';
 import { toResponse } from '../../response-serializer.js';
 import {
   type ClientMetadata,
@@ -23,6 +23,7 @@ import {
   type AuthMe,
   type AuthRefreshToken,
   type AuthAccessToken,
+  authRefreshTokenSchema,
 } from '@complete-web-app-boilerplate/shared/core/modules/auth';
 import BaseController from '../../base.controller.js';
 import type z from 'zod';
@@ -32,7 +33,10 @@ import type { AppConfig } from '../../types/app.types.js';
 export class AuthController extends BaseController {
   constructor(
     protected readonly authService: AuthService,
-    protected readonly config: AppConfig['auth'] & { isDev: boolean }
+    protected readonly config: AppConfig['auth'] & {
+      isDev: boolean;
+      allowedOrigins: string[];
+    }
   ) {
     super(authService);
   }
@@ -54,6 +58,7 @@ export class AuthController extends BaseController {
     response: z.ZodType<AuthAccessToken>;
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
+      this.checkOrigin(req, false);
       const parsed = schema.input.parse(req.body);
       const result = await this.authService.signin(
         {
@@ -72,13 +77,7 @@ export class AuthController extends BaseController {
         refreshTokenExpiresIn: result.refreshTokenExpiresIn,
       };
 
-      res.cookie(this.config.cookie.name, JSON.stringify(refreshToken), {
-        signed: true,
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: this.config.isDev ? false : true,
-        maxAge: this.config.cookie.expiresInSeconds * 1000,
-      });
+      this.setRefreshCookie(res, refreshToken);
 
       res.status(200).json(toResponse(schema.response, accessToken));
     };
@@ -89,27 +88,12 @@ export class AuthController extends BaseController {
     response: z.ZodType<AuthAccessToken>;
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
-      const body = schema.input.parse(req.body);
-      const refreshTokenCookie = req.signedCookies[this.config.cookie.name] as
-        string | undefined;
-      let refreshToken: string;
-
-      if (!refreshTokenCookie) {
-        const bodyRefreshToken = body.refreshToken;
-
-        if (!bodyRefreshToken)
-          throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
-
-        refreshToken = bodyRefreshToken;
-      } else {
-        const refreshTokenResult = JSON.parse(refreshTokenCookie) as
-          AuthRefreshToken | undefined;
-
-        if (!refreshTokenResult)
-          throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
-
-        refreshToken = refreshTokenResult.refreshToken;
-      }
+      const cookie = this.readRefreshCookie(req);
+      this.checkOrigin(req, cookie !== undefined);
+      const body = schema.input.parse(req.body ?? {});
+      const refreshToken = cookie?.refreshToken ?? body.refreshToken;
+      if (!refreshToken)
+        throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
 
       const result = await this.authService.refresh(
         refreshToken,
@@ -126,13 +110,7 @@ export class AuthController extends BaseController {
         refreshTokenExpiresIn: result.refreshTokenExpiresIn,
       };
 
-      res.cookie(this.config.cookie.name, JSON.stringify(refreshTokenResult), {
-        signed: true,
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: this.config.isDev ? false : true,
-        maxAge: this.config.cookie.expiresInSeconds * 1000,
-      });
+      this.setRefreshCookie(res, refreshTokenResult);
 
       res.status(200).json(toResponse(schema.response, accessToken));
     };
@@ -141,16 +119,18 @@ export class AuthController extends BaseController {
   public getRefreshTokenFromCookie = (schema: {
     response: z.ZodType<AuthRefreshToken>;
   }) => {
-    return (req: AuthenticatedRequest, res: Response): void => {
-      const authTokenString = req.signedCookies[this.config.cookie.name] as
-        string | undefined;
-
-      if (!authTokenString)
+    return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+      const auth = this.requireAuth(req);
+      this.checkOrigin(req, true);
+      const refreshToken = this.readRefreshCookie(req);
+      if (!refreshToken)
         throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
-
-      const authToken = JSON.parse(authTokenString) as AuthRefreshToken;
-      const refreshToken: AuthRefreshToken = authToken;
-
+      await this.authService.validateRefreshTokenForSession(
+        refreshToken.refreshToken,
+        auth.sub,
+        auth.sid
+      );
+      res.set('Cache-Control', 'no-store');
       res.status(200).json(toResponse(schema.response, refreshToken));
     };
   };
@@ -185,7 +165,9 @@ export class AuthController extends BaseController {
   public signout = (schema: { response: z.ZodType<AuthSuccess> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
+      this.checkOrigin(req, false);
       await this.authService.signout(auth.sid, auth.sub);
+      this.clearRefreshCookie(res);
 
       res.status(200).json(toResponse(schema.response, { success: true }));
     };
@@ -194,7 +176,9 @@ export class AuthController extends BaseController {
   public signoutAll = (schema: { response: z.ZodType<AuthSuccess> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
+      this.checkOrigin(req, false);
       await this.authService.signoutAll(auth.sub);
+      this.clearRefreshCookie(res);
 
       res.status(200).json(toResponse(schema.response, { success: true }));
     };
@@ -363,6 +347,56 @@ export class AuthController extends BaseController {
       res.status(202).json(toResponse(schema.response, { success: true }));
     };
   };
+
+  private checkOrigin(req: Request, required: boolean): void {
+    const origin = req.get('origin');
+    if (
+      (!origin && required) ||
+      (origin && !this.config.allowedOrigins.includes(origin))
+    )
+      throw new ForbiddenError('Origin not allowed', 'ORIGIN_NOT_ALLOWED');
+  }
+
+  private readRefreshCookie(req: Request): AuthRefreshToken | undefined {
+    const name = this.config.cookie.name;
+    const value: unknown = req.signedCookies[name];
+    const unsigned: unknown = req.cookies[name];
+    if (value === undefined && unsigned === undefined) return undefined;
+    if (typeof value !== 'string')
+      throw new AuthError('Invalid refresh cookie', 401, 'TOKEN_INVALID');
+    try {
+      const parsed = authRefreshTokenSchema.safeParse(JSON.parse(value));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // Invalid cookie values are authentication failures.
+    }
+    throw new AuthError('Invalid refresh cookie', 401, 'TOKEN_INVALID');
+  }
+
+  private setRefreshCookie(res: Response, token: AuthRefreshToken): void {
+    res.cookie(this.config.cookie.name, JSON.stringify(token), {
+      signed: true,
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      path: '/',
+      maxAge:
+        Math.min(
+          this.config.cookie.expiresInSeconds,
+          token.refreshTokenExpiresIn
+        ) * 1000,
+    });
+    res.set('Cache-Control', 'no-store');
+  }
+
+  private clearRefreshCookie(res: Response): void {
+    res.clearCookie(this.config.cookie.name, {
+      httpOnly: true,
+      sameSite: 'none',
+      secure: true,
+      path: '/',
+    });
+  }
 
   private extractMetadata(req: Request): ClientMetadata {
     const forwardedFor = req.headers['x-forwarded-for'];

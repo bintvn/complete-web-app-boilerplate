@@ -7,8 +7,8 @@ import type {
 } from '@complete-web-app-boilerplate/sdk';
 
 export type AuthContextValue = {
-  user: AuthMeResponse['data'] | null;
-  session: AuthSessionResponse['data'] | null;
+  user: AuthMeResponse | null;
+  session: AuthSessionResponse | null;
   signIn: (input: {
     email: string;
     password: string;

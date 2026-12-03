@@ -43,6 +43,7 @@ export async function start() {
     const httpServer = new HTTPServer({
       cors: appConfig.cors,
       port: appConfig.server.port,
+      cookiesOptions: appConfig.auth.cookie,
       host: appConfig.server.host,
       accessControlModule: container.accessControlModule,
       authModule: container.authModule,

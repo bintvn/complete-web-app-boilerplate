@@ -1,2 +1,2 @@
 import type { AuthMeResponse } from '@complete-web-app-boilerplate/sdk';
-export type UserDTO = AuthMeResponse['data'];
+export type UserDTO = AuthMeResponse;
