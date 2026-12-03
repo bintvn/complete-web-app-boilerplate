@@ -60,6 +60,7 @@ export default class HTTPServer {
   constructor(private readonly options: HTTPServerOptions) {
     this.authModule = options.authModule;
     this.accessControlModule = options.accessControlModule;
+    this.rebuildOpenapiRegistry();
   }
 
   async start(): Promise<void> {
@@ -157,12 +158,7 @@ export default class HTTPServer {
   }
 
   private rebuildApp(): void {
-    this.openApiRegistry = new OpenAPIRegistry();
-    this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
-      type: 'http',
-      scheme: 'bearer',
-      bearerFormat: 'JWT',
-    });
+    this.rebuildOpenapiRegistry();
 
     const app = express();
 
@@ -237,12 +233,8 @@ export default class HTTPServer {
     add: (module: BaseModule | BaseModule[]): void => {
       const modules = Array.isArray(module) ? module : [module];
 
-      modules.map((m) => this.modules.add(m));
-
-      this.registerOpenapi(modules);
-
       for (const module of modules) {
-        if (this.openApiRegistry && module.name === 'index') {
+        if (module.name === 'index') {
           const generateDocument = this.generateDocument.bind(this);
 
           (module as IndexModule).controller.openapiGenerateDocument =
@@ -253,6 +245,8 @@ export default class HTTPServer {
 
         if (module.router) this.router.add(module.router);
       }
+
+      this.rebuildOpenapiRegistry();
     },
     delete: (module: BaseModule | BaseModule[]): void => {
       const modules = Array.isArray(module) ? module : [module];
@@ -270,18 +264,13 @@ export default class HTTPServer {
         );
       }
 
-      this.openApiRegistry = new OpenAPIRegistry();
-      this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-      });
-
       for (const module of modules) {
         this.modules.delete(module);
 
         if (module.router) this.router.delete(module.router);
       }
+
+      this.rebuildOpenapiRegistry();
     },
   };
 
@@ -323,22 +312,27 @@ export default class HTTPServer {
     ).generateDocument(this.options.openapiGenerateDocumentConfig);
   }
 
-  private registerOpenapi(modules: BaseModule[]) {
-    if (!this.openApiRegistry) return;
+  private rebuildOpenapiRegistry() {
+    this.openApiRegistry = new OpenAPIRegistry();
+    this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
 
-    for (const module of modules) {
-      if (!module.routePath || !module.router) continue;
-      if (!module.schema) continue;
+    for (const module of this.modules) {
+      if (module.name === 'index') {
+        (module as IndexModule).controller.document = undefined;
+      }
+      if (!module.router) continue;
 
       for (const route of module.router.routes) {
         if (route.documented === false) continue;
 
-        route.routeConfig.path = route.routeConfig.path.replace(
-          /:([a-zA-Z0-9_-]+)/g,
-          '{$1}'
-        );
-
-        this.openApiRegistry.registerPath(route.routeConfig);
+        this.openApiRegistry.registerPath({
+          ...route.routeConfig,
+          path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
+        });
       }
     }
   }
