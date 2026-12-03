@@ -1,26 +1,27 @@
-import { IS_DEV } from './constants.js';
+import './utils/load-env.util.js';
 import 'reflect-metadata';
-import type { Server } from 'node:http';
-import { InternalServerError } from './errors.js';
-import createApp from './app.js';
 import appConfig from '../config.js';
 import { dbMain as dataSource, registerModuleEntities } from './index.js';
 import createCoreContainer from './bootstrap.js';
 import createAppContainer from '../bootstrap.js';
-import createRouter from './router.js';
 import seeds from './seed.js';
 import createRedisClient from './redis.js';
+import HTTPServer, { HTTPServerStartUpFailed } from './http-server.js';
+import packageJson from '../../../../package.json' with { type: 'json' };
+import { Server } from 'http';
 
 const dbMain = dataSource(appConfig);
 const redisClient = createRedisClient(appConfig.redis);
 
 export async function start() {
-  let server: Server | undefined;
   let isShuttingDown = false;
+  let server: Server;
 
   try {
     const coreContainer = createCoreContainer(appConfig, dbMain);
     const appContainer = createAppContainer(appConfig, dbMain);
+    const container = { ...coreContainer, ...appContainer };
+
     registerModuleEntities(dbMain, coreContainer, appContainer);
 
     await redisClient.connect();
@@ -30,52 +31,38 @@ export async function start() {
       await dbMain.initialize();
       console.log('Database connected');
 
-      if (IS_DEV) {
+      if (appConfig.isDev) {
         console.log('Synchronizing database...');
         await dbMain.synchronize();
         console.log('Database synchronized');
       }
     }
 
-    const { app, container } = createApp(
-      appConfig,
-      createRouter(coreContainer, appContainer),
-      {
-        coreContainer,
-        appContainer,
-      }
-    );
+    const httpServer = new HTTPServer({
+      cors: appConfig.cors,
+      port: appConfig.server.port,
+      host: appConfig.server.host,
+      accessControlModule: container.accessControlModule,
+      authModule: container.authModule,
+      openapiGenerateDocumentConfig: {
+        openapi: '3.1.1',
+        info: { title: appConfig.appName, version: packageJson.version },
+        servers: [{ url: '/' }],
+      },
+    });
+
+    for (const module of Object.values(container)) {
+      httpServer.module.add(module);
+    }
 
     await seeds(container, dbMain.manager);
 
-    await new Promise<void>((resolve, reject) => {
-      server = app.listen(
-        appConfig.server.port,
-        appConfig.server.host,
-        (error?: Error) => {
-          if (error) {
-            reject(error);
-            return;
-          }
-          resolve();
-        }
-      );
-    });
+    await httpServer.start();
 
-    if (!server)
-      throw new InternalServerError(
-        'Failed to start server. Server instance is undefined.'
-      );
+    if (!httpServer.server)
+      throw new HTTPServerStartUpFailed('HTTP Server is not initialized');
 
-    const result = server.address();
-    const address = typeof result === 'object' ? result : null;
-
-    console.log(
-      `Server running on http://${address?.address || appConfig.server.host}:${String(address?.port || appConfig.server.port)} (${String(address?.family)})`
-    );
-    server.on('close', () => {
-      console.log('HTTP server closed');
-    });
+    server = httpServer.server;
   } catch (error) {
     await handleStartupFailure(error);
   }
@@ -89,7 +76,10 @@ export async function start() {
       errorMessage = 'Unknown error';
     }
 
-    console.error('Server startup failed:', errorMessage);
+    console.error(
+      'Server startup failed:',
+      appConfig.isDev ? error : errorMessage
+    );
 
     try {
       if (dbMain.isInitialized) await dbMain.destroy();
@@ -105,11 +95,6 @@ export async function start() {
 
   const closeHttpServer = (): Promise<void> => {
     return new Promise((resolve, reject) => {
-      if (!server) {
-        resolve();
-        return;
-      }
-
       server.closeIdleConnections();
 
       server.close((err) => {
@@ -121,7 +106,7 @@ export async function start() {
       });
 
       setTimeout(() => {
-        server?.closeAllConnections();
+        server.closeAllConnections();
       }, 5000).unref();
     });
   };

@@ -65,13 +65,18 @@ type RegisterDocsOptions = {
 };
 
 export default class Router {
+  public readonly name: string;
+  public readonly routePath: string;
   public readonly routes: Route<never>[] = [];
   public readonly entries: (
     | { type: 'route'; route: Route<never> }
     | { type: 'middleware'; path: string; handler: RequestHandler }
   )[] = [];
 
-  constructor(public readonly options: RouterOptions) {}
+  constructor(public readonly options: RouterOptions) {
+    this.name = options.name;
+    this.routePath = options.routePath;
+  }
 
   public register<P = DefaultParams>(route: Omit<Route<P>, 'routeConfig'>) {
     const path =

@@ -1,0 +1,528 @@
+import express, {
+  type Express,
+  type Request,
+  type Response,
+  type NextFunction,
+  type Router as ExpressRouter,
+  type RequestHandler,
+} from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import compression from 'compression';
+import morgan from 'morgan';
+import { type Server } from 'node:http';
+import {
+  AppError,
+  AuthError,
+  BadRequestError,
+  ConflictError,
+  InternalServerError,
+  isAppError,
+  ValidationError,
+} from './errors.js';
+import { QueryFailedError } from 'typeorm';
+import type { BearerAuthLocals } from './types/auth.types.js';
+import { ZodError } from 'zod';
+import type Router from './route.js';
+import {
+  OpenApiGeneratorV31,
+  OpenAPIRegistry,
+} from '@asteasolutions/zod-to-openapi';
+import type AuthModule from './modules/auth/index.js';
+import type AccessControlModule from './modules/access-control/index.js';
+import type BaseModule from './base.module.js';
+import type IndexModule from './modules/index/index.js';
+import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
+
+export interface HTTPServerOptions {
+  port: number;
+  host: string;
+  cors?: cors.CorsOptions;
+  openapiGenerateDocumentConfig?: OpenAPIObjectConfigV31;
+  authModule?: AuthModule;
+  accessControlModule?: AccessControlModule;
+}
+
+export default class HTTPServer {
+  private modules = new Set<BaseModule>();
+  private express?: Express;
+  private openApiRegistry?: OpenAPIRegistry;
+  private routers: ExpressRouter = express.Router();
+  private readonly expressRouters = new Set<ExpressRouter>();
+  private isListening = false;
+  public isStarting = false;
+  public isStopping = false;
+  public initialized = false;
+  public server?: Server;
+  private authModule?: AuthModule;
+  private accessControlModule?: AccessControlModule;
+
+  constructor(private readonly options: HTTPServerOptions) {
+    this.authModule = options.authModule;
+    this.accessControlModule = options.accessControlModule;
+  }
+
+  async start(): Promise<void> {
+    if (this.isListening || this.isStarting) return;
+
+    this.isStarting = true;
+
+    try {
+      this.rebuildApp();
+
+      await new Promise<void>((resolve, reject) => {
+        if (!this.express) {
+          reject(new HTTPServerStartUpFailed('Express is not initialized'));
+
+          return;
+        }
+
+        const onError = (error: Error) => {
+          reject(new HTTPServerStartUpFailed(error.message));
+        };
+
+        const server = this.express.listen(
+          this.options.port,
+          this.options.host,
+          (error?: Error) => {
+            server.off('error', onError);
+
+            if (error) {
+              reject(new HTTPServerStartUpFailed(error.message));
+
+              return;
+            }
+
+            resolve();
+          }
+        );
+
+        server.once('error', onError);
+
+        server.on('close', () => {
+          console.log('HTTP server closed');
+        });
+
+        this.server = server;
+      });
+
+      this.isListening = true;
+
+      await this.serverInfo();
+    } finally {
+      this.isStarting = false;
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (!this.isListening || this.isStopping) return;
+
+    this.isStopping = true;
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        if (!this.server) {
+          resolve();
+          return;
+        }
+
+        const forceCloseTimer = setTimeout(() => {
+          this.server?.closeAllConnections();
+        }, 5000);
+        forceCloseTimer.unref();
+
+        this.server.closeIdleConnections();
+
+        this.server.close((err) => {
+          clearTimeout(forceCloseTimer);
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve();
+        });
+      });
+    } finally {
+      this.express = undefined;
+      this.server = undefined;
+      this.isStopping = false;
+      this.isListening = false;
+      this.initialized = false;
+    }
+  }
+
+  async restart(): Promise<void> {
+    await this.stop();
+    await this.start();
+  }
+
+  private rebuildApp(): void {
+    this.openApiRegistry = new OpenAPIRegistry();
+    this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
+
+    const app = express();
+
+    app.set('trust proxy', 1);
+    app.use(helmet());
+    app.use(cors(this.options.cors));
+    app.use(compression());
+    app.use(
+      morgan(
+        ':date[iso] :remote-addr :remote-user ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+      )
+    );
+    app.use(express.json());
+    app.use(express.urlencoded({ extended: true }));
+    app.use(this.middleware.bind(this));
+
+    app.use((req, res, next) => {
+      this.routers(req, res, next);
+    });
+
+    app.use(this.notFoundHandler.bind(this));
+    app.use(this.errorHandler.bind(this));
+
+    this.express = app;
+    this.initialized = true;
+  }
+
+  private routerToExpressRouter(router: Router): ExpressRouter {
+    const expressRouter = express.Router();
+    const routePath = this.normalizePath(router.routePath);
+    const moduleRouter = express.Router();
+
+    for (const entry of router.entries) {
+      if (entry.type === 'middleware') {
+        moduleRouter.use(this.normalizePath(entry.path), entry.handler);
+      } else {
+        const { route } = entry;
+        const path = this.normalizePath(route.path).replace(
+          /\{([A-Za-z_][A-Za-z0-9_]*)\}/g,
+          ':$1'
+        );
+
+        const middlewares: RequestHandler[] = [];
+
+        if (this.authModule) {
+          middlewares.push(this.authModule.service.middleware);
+        }
+
+        if (this.accessControlModule) {
+          middlewares.push(
+            this.accessControlModule.service.middleware({
+              moduleCode: router.name,
+              routePath: route.path,
+            })
+          );
+        }
+
+        if (route.protected) {
+          moduleRouter[route.method](path, ...middlewares, route.handler);
+        } else {
+          moduleRouter[route.method](path, route.handler);
+        }
+      }
+    }
+
+    expressRouter.use(routePath, moduleRouter);
+
+    return expressRouter;
+  }
+
+  public module = {
+    add: (module: BaseModule | BaseModule[]): void => {
+      const modules = Array.isArray(module) ? module : [module];
+
+      modules.map((m) => this.modules.add(m));
+
+      this.registerOpenapi(modules);
+
+      for (const module of modules) {
+        if (this.openApiRegistry && module.name === 'index') {
+          const generateDocument = this.generateDocument.bind(this);
+
+          (module as IndexModule).controller.openapiGenerateDocument =
+            generateDocument;
+        }
+
+        this.modules.add(module);
+
+        if (module.router) this.router.add(module.router);
+      }
+    },
+    delete: (module: BaseModule | BaseModule[]): void => {
+      const modules = Array.isArray(module) ? module : [module];
+      const moduleNotFound: BaseModule[] = [];
+
+      for (const module of modules) {
+        if (!this.modules.has(module)) {
+          moduleNotFound.push(module);
+        }
+      }
+
+      if (moduleNotFound.length > 0) {
+        throw new InternalServerError(
+          `Module(s) not found: ${moduleNotFound.map((m) => m.name).join(', ')}`
+        );
+      }
+
+      this.openApiRegistry = new OpenAPIRegistry();
+      this.openApiRegistry.registerComponent('securitySchemes', 'bearerAuth', {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      });
+
+      for (const module of modules) {
+        this.modules.delete(module);
+
+        if (module.router) this.router.delete(module.router);
+      }
+    },
+  };
+
+  private router = {
+    add: (router: Router): void => {
+      const expressRouter = this.routerToExpressRouter(router);
+
+      if (this.expressRouters.has(expressRouter)) return;
+
+      this.expressRouters.add(expressRouter);
+      this.routers.use(expressRouter);
+    },
+    delete: (router: Router): void => {
+      const expressRouter = this.routerToExpressRouter(router);
+
+      if (!this.expressRouters.delete(expressRouter)) return;
+
+      const freshRoot = express.Router();
+
+      for (const r of this.expressRouters) {
+        freshRoot.use(r);
+      }
+
+      this.routers = freshRoot;
+    },
+  };
+
+  private generateDocument() {
+    if (!this.openApiRegistry)
+      throw new InternalServerError('OpenAPI registry is not initialized');
+
+    if (!this.options.openapiGenerateDocumentConfig)
+      throw new InternalServerError(
+        'OpenAPI generate document options is not initialized'
+      );
+
+    return new OpenApiGeneratorV31(
+      this.openApiRegistry.definitions
+    ).generateDocument(this.options.openapiGenerateDocumentConfig);
+  }
+
+  private registerOpenapi(modules: BaseModule[]) {
+    if (!this.openApiRegistry) return;
+
+    for (const module of modules) {
+      if (!module.routePath || !module.router) continue;
+      if (!module.schema) continue;
+
+      for (const route of module.router.routes) {
+        if (route.documented === false) continue;
+
+        route.routeConfig.path = route.routeConfig.path.replace(
+          /:([a-zA-Z0-9_-]+)/g,
+          '{$1}'
+        );
+
+        this.openApiRegistry.registerPath(route.routeConfig);
+      }
+    }
+  }
+
+  private middleware(request: Request, response: Response, next: NextFunction) {
+    response.setHeader('X-Powered-By', 'bintvn.com');
+
+    if (
+      process.env.REDIRECT_TRAILING_SLASH === 'true' &&
+      request.path.endsWith('/') &&
+      request.path.length > 1
+    ) {
+      const queryIndex = request.originalUrl.indexOf('?');
+      const query =
+        queryIndex !== -1 ? request.originalUrl.slice(queryIndex) : '';
+      const safePath =
+        request.path.replace(/[\\/]+/g, '/').replace(/\/$/, '') || '/';
+
+      response.redirect(308, safePath + query);
+
+      return;
+    }
+
+    next();
+  }
+
+  private notFoundHandler(request: Request, response: Response) {
+    response.status(404).json({
+      success: false,
+      code: 'ROUTE_NOT_FOUND',
+      message: `Route ${request.method} ${request.originalUrl} not found`,
+    });
+  }
+
+  private errorHandler(
+    caughtError: unknown,
+    _req: Request,
+    res: Response<unknown, BearerAuthLocals>,
+    next: NextFunction
+  ) {
+    if (res.headersSent) {
+      next(caughtError);
+      return;
+    }
+
+    const error = this.normalizeError(caughtError);
+
+    if (isAppError(error) || error instanceof AuthError) {
+      const { bearerCredentials } = res.locals;
+
+      if (error.statusCode === 401 && bearerCredentials) {
+        res.set(
+          'WWW-Authenticate',
+          bearerCredentials === 'provided' && error.code !== 'TOKEN_MISSING'
+            ? 'Bearer error="invalid_token"'
+            : 'Bearer'
+        );
+      } else if (
+        error.statusCode === 400 &&
+        bearerCredentials === 'malformed'
+      ) {
+        res.set('WWW-Authenticate', 'Bearer error="invalid_request"');
+      }
+
+      res.status(error.statusCode).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+        ...(isAppError(error) &&
+          error.details !== undefined && { details: error.details }),
+      });
+
+      return;
+    }
+
+    if (error instanceof ZodError) {
+      res.status(400).json({
+        success: false,
+        code: 'VALIDATION_ERROR',
+        errors: error.issues,
+      });
+
+      return;
+    }
+
+    console.error('Unhandled error:', error);
+
+    res.status(500).json({
+      success: false,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+    });
+  }
+
+  private async serverInfo(print = true) {
+    let messageInfo = `\nServer started. Your host is available at:\n\n`;
+
+    if (this.options.host === '0.0.0.0' || this.options.host === '*') {
+      const { networkInterfaces } = await import('node:os');
+
+      for (const network of Object.entries(networkInterfaces())) {
+        const addresses = network[1];
+
+        if (!addresses) continue;
+
+        for (const info of addresses) {
+          if (info.family === 'IPv4') {
+            if (this.options.port === 80 || this.options.port === 443) {
+              messageInfo += ` - http://${info.address}\n`;
+            } else {
+              messageInfo += ` - http://${info.address}:${this.options.port.toString()}\n`;
+            }
+          }
+        }
+      }
+
+      return;
+    }
+
+    if (this.options.port === 80 || this.options.port === 443) {
+      messageInfo += ` - http://${this.options.host}\n`;
+    } else {
+      messageInfo += ` - http://${this.options.host}:${this.options.port.toString()}\n`;
+    }
+
+    if (print) console.log(messageInfo);
+
+    return messageInfo;
+  }
+
+  private normalizeError(error: unknown) {
+    if (
+      error instanceof SyntaxError &&
+      'type' in error &&
+      error.type === 'entity.parse.failed'
+    ) {
+      return new BadRequestError('Malformed JSON');
+    }
+
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      error.status === 413 &&
+      'type' in error &&
+      (error.type === 'entity.too.large' ||
+        error.type === 'parameters.too.many')
+    ) {
+      return new AppError('Request body is too large', 413, {
+        code: 'PAYLOAD_TOO_LARGE',
+      });
+    }
+
+    const driverError: unknown =
+      error instanceof QueryFailedError ? error.driverError : undefined;
+    if (
+      driverError &&
+      typeof driverError === 'object' &&
+      'code' in driverError
+    ) {
+      switch (driverError.code) {
+        case 'ER_DUP_ENTRY':
+          return new ConflictError(
+            'A record with the same unique value already exists'
+          );
+        case 'ER_ROW_IS_REFERENCED_2':
+          return new ConflictError('This record is still referenced');
+        case 'ER_NO_REFERENCED_ROW_2':
+          return new ValidationError('A referenced record does not exist');
+      }
+    }
+
+    return error;
+  }
+
+  private normalizePath = (path: string) =>
+    `/${path.split('/').filter(Boolean).join('/')}`;
+}
+
+export class HTTPServerStartUpFailed extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'HTTPServerStartUpFailed';
+
+    Object.setPrototypeOf(this, HTTPServerStartUpFailed.prototype);
+    Error.captureStackTrace(this, HTTPServerStartUpFailed);
+  }
+}

@@ -57,8 +57,12 @@ export default appConfig(() => {
     },
     cors: {
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-      origin: process.env.ALLOWED_ORIGINS?.split(',') ?? [],
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+      origin: process.env.CORS_ALLOWED_ORIGINS
+        ? process.env.CORS_ALLOWED_ORIGINS.split(',').map((origin) =>
+            origin.trim()
+          )
+        : [],
     },
   };
 });

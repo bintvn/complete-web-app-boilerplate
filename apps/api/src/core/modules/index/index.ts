@@ -4,10 +4,8 @@ import Router from '../../route.js';
 import IndexService from './index.service.js';
 import IndexController from './index.controller.js';
 import type OpenapiModule from '../openapi/index.js';
-import type OpenapiService from '../openapi/openapi.service.js';
 
 export interface IndexModuleOptions extends BaseModuleOptions {
-  openapiGenerateDocument: OpenapiService['generateDocument'];
   openapiSchema: OpenapiModule['schema'];
 }
 
@@ -17,7 +15,6 @@ export default class IndexModule extends BaseModule {
   public readonly router: Router;
   public readonly service: IndexService;
   public readonly controller: IndexController;
-  private readonly openapiGenerateDocument: OpenapiService['generateDocument'];
 
   constructor(public readonly options: IndexModuleOptions) {
     super(options);
@@ -25,7 +22,6 @@ export default class IndexModule extends BaseModule {
     this.routePath = options.routePath ? options.routePath : '/';
     this.service = new IndexService();
     this.controller = new IndexController(this.service);
-    this.openapiGenerateDocument = options.openapiGenerateDocument;
     this.router = new Router({
       name: this.name,
       routePath: this.routePath,
@@ -62,12 +58,9 @@ export default class IndexModule extends BaseModule {
       path: '/openapi.json',
       method: 'get',
       documented: false,
-      handler: this.controller.openApi(
-        {
-          response: options.openapiSchema.openApiDocumentSchema,
-        },
-        this.openapiGenerateDocument
-      ),
+      handler: this.controller.openApi({
+        response: options.openapiSchema.openApiDocumentSchema,
+      }),
       summary: `Get ${this.name} response.`,
       operationId: `list:${this.name}`,
       responses: {

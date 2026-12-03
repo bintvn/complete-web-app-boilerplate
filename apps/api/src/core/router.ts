@@ -1,27 +1,19 @@
 import { Router as ExpressRouter } from 'express';
-import { type CoreContainer } from './bootstrap.js';
 import notFoundRoute from './routes/not-found.route.js';
-import type { AppContainer } from '../bootstrap.js';
 import type Router from './route.js';
+import type { MainContainer } from './types/app.types.js';
 
 const normalizePath = (path: string) =>
   `/${path.split('/').filter(Boolean).join('/')}`;
 
-const createRouter = (
-  coreContainer: CoreContainer,
-  appContainer: AppContainer
-) => {
+const createRouter = (container: MainContainer) => {
   const router = ExpressRouter();
   const mountedPaths = new Set<string>();
   const mountedNames = new Set<string>();
-  const authMiddleware = coreContainer.authModule.service.middleware;
-  const accessControl = coreContainer.accessControlModule.service;
-  const modules = [
-    ...Object.values(coreContainer),
-    ...Object.values(appContainer),
-  ];
+  const authMiddleware = container.authModule.service.middleware;
+  const accessControl = container.accessControlModule.service;
 
-  coreContainer.openapiModule.service.register(modules);
+  container.openapiModule.service.register(Object.values(container));
 
   const mountRoutes = (module: {
     name: string;
@@ -62,15 +54,15 @@ const createRouter = (
     router.use(routePath, moduleRouter);
   };
 
-  for (const module of Object.values(coreContainer)) {
-    if (!module.routePath || !module.router) continue;
+  // for (const module of Object.values(coreContainer)) {
+  //   if (!module.routePath || !module.router) continue;
 
-    mountedPaths.add(normalizePath(module.routePath).toLowerCase());
-    mountedNames.add(module.name);
-    mountRoutes(module);
-  }
+  //   mountedPaths.add(normalizePath(module.routePath).toLowerCase());
+  //   mountedNames.add(module.name);
+  //   mountRoutes(module);
+  // }
 
-  for (const module of Object.values(appContainer)) {
+  for (const module of Object.values(container)) {
     if (!module.routePath) continue;
 
     const routePath = normalizePath(module.routePath).toLowerCase();

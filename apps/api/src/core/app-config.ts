@@ -1,3 +1,6 @@
+import { dirname } from 'path';
+import { fileURLToPath } from 'url';
+
 import type {
   ConfigCallback,
   AppConfig,
@@ -5,13 +8,14 @@ import type {
 } from './types/app.types.js';
 
 const defaultConfig: AppConfig = {
-  appName: 'API',
+  isDev: !dirname(fileURLToPath(import.meta.url)).includes('dist'),
+  appName: process.env.APP_NAME || 'API',
   server: {
-    host: 'localhost',
-    port: 3000,
+    host: process.env.LISTEN_HOST || 'localhost',
+    port: process.env.LISTEN_PORT ? parseInt(process.env.LISTEN_PORT) : 3000,
   },
   auth: {
-    adminRoleSlug: 'admin',
+    adminRoleSlug: process.env.ADMIN_ROLE_SLUG || 'admin',
     accessSecret: 'secret',
     refreshSecret: 'secret',
     accessExpiresInSeconds: 3600,
@@ -94,5 +98,6 @@ function deepMerge<T extends object>(target: T, source?: DeepPartial<T>): T {
 
 export const appConfig = (configFn?: ConfigCallback): AppConfig => {
   const userConfig = configFn ? configFn(defaultConfig) : {};
+
   return deepMerge(defaultConfig, userConfig);
 };

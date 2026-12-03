@@ -1,7 +1,7 @@
 import '../utils/load-env.util.js';
 import appConfig from '../../config.js';
 import createApp from '../app.js';
-import { dbMain as dataSource, registerModuleEntities } from '../index.js';
+import { dbMain as dataSource } from '../index.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import createCoreContainer from '../bootstrap.js';
@@ -13,7 +13,7 @@ function generateOpenapiDocument() {
   const dbMain = dataSource(appConfig);
   const coreContainer = createCoreContainer(appConfig, dbMain);
   const appContainer = createAppContainer(appConfig, dbMain);
-  registerModuleEntities(dbMain, coreContainer, appContainer);
+  // registerModuleEntities(dbMain, coreContainer, appContainer);
   const router = createRouter(coreContainer, appContainer);
   const { container } = createApp(appConfig, router, {
     coreContainer,

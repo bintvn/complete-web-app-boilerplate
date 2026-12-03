@@ -9,14 +9,22 @@ export type DeepPartial<T> = {
 };
 
 export interface AppConfig {
+  /**
+   * Returns true if the app is running in development mode.
+   * @type {boolean}
+   * @default true
+   */
+  get isDev(): boolean;
   appName: string;
   server: {
     /**
+     * Listening host.
      * @type {string}
      * @default localhost
      */
     host: string;
     /**
+     * Listening port.
      * @type {number}
      * @default 3000
      */

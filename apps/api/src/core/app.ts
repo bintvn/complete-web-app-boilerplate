@@ -1,4 +1,4 @@
-import express, { Router } from 'express';
+import express, { type Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
@@ -6,20 +6,11 @@ import morgan from 'morgan';
 import createErrorHandler from './middlewares/error.middleware.js';
 import createMiddlewares from './middlewares/index.js';
 import type { AppConfig } from './types/app.types.js';
-import { type CoreContainer } from './bootstrap.js';
-import { type AppContainer } from '../bootstrap.js';
+import notFound from './middlewares/not-found.js';
 
-const createApp = (
-  appConfig: AppConfig,
-  router: Router,
-  {
-    coreContainer,
-    appContainer,
-  }: { coreContainer: CoreContainer; appContainer: AppContainer }
-) => {
+const createApp = (appConfig: AppConfig, router?: Router) => {
   const app = express();
 
-  const container = { ...coreContainer, ...appContainer };
   const middleware = createMiddlewares();
   const errorHandler = createErrorHandler();
 
@@ -30,19 +21,19 @@ const createApp = (
 
   app.use(
     morgan(
-      ':remote-addr - :remote-user [:date[iso]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+      ':date[iso] :remote-addr :remote-user ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
     )
   );
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(middleware);
-  app.use(router);
+
+  if (router) app.use(router);
+
+  app.use(notFound);
   app.use(errorHandler);
 
-  return {
-    app,
-    container,
-  };
+  return app;
 };
 
 export default createApp;

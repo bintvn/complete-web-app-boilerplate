@@ -14,7 +14,6 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const openapiModule = new OpenapiModule({ appConfig: config });
   const indexModule = new IndexModule({
     routePath: '/',
-    openapiGenerateDocument: openapiModule.service.generateDocument,
     openapiSchema: openapiModule.schema,
   });
   const roleModule = new RoleModule({
