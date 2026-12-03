@@ -121,7 +121,7 @@ import { ${pascalName}Entity } from './entities/index.js';
 import ${pascalName}Service from './${name}.service.js';
 import ${pascalName}Controller from './${name}.controller.js';
 import ModuleBase, { type BaseModuleOptions } from '../../core/base.module.js';
-import ModuleRouter from '../../core/route.js';
+import Router from '../../core/route.js';
 import z from 'zod';
 import {
   create${pascalName}Schema,
@@ -144,7 +144,7 @@ export default class ${pascalName}Module extends ModuleBase<
   public readonly routePath: string;
   public readonly service: ${pascalName}Service;
   public readonly controller: ${pascalName}Controller;
-  public readonly router: ModuleRouter;
+  public readonly router: Router;
   public readonly entities = {
     ${pascalName}Entity,
   };
@@ -163,7 +163,7 @@ export default class ${pascalName}Module extends ModuleBase<
       options.dataSource.getRepository(this.entities.${pascalName}Entity)
     );
     this.controller = new ${pascalName}Controller(this.service);
-    this.router = new ModuleRouter({
+    this.router = new Router({
       name: this.name,
       routePath: options.routePath,
     });
