@@ -6,6 +6,7 @@ import AuthModule from './modules/auth/index.js';
 import IndexModule from './modules/index/index.js';
 import MailModule from './modules/mail/index.js';
 import UserModule from './modules/user/index.js';
+import SecurityModule from './modules/security/index.js';
 
 export type CoreContainer = ReturnType<typeof createCoreContainer>;
 
@@ -51,6 +52,10 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
     userSchema: userModule.schema,
     roleService: roleModule.service,
   });
+  const securityModule = new SecurityModule({
+    dataSource,
+    routePath: '/security',
+  });
 
   return {
     indexModule,
@@ -59,6 +64,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
     emailModule,
     roleModule,
     userModule,
+    securityModule,
   };
 };
 
