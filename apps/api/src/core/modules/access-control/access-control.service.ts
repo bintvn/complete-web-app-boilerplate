@@ -29,6 +29,7 @@ export type AccessControlServiceDependencies = {
 
 export default class AccessControlService extends BaseService<AccessControlEntity> {
   name = 'access-control';
+  public modules: (ModuleEntity & { routes: ModuleRouteEntity[] })[] = [];
 
   constructor(
     readonly repository: Repository<AccessControlEntity>,
@@ -72,8 +73,10 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     });
   }
 
-  async getModules() {
-    const moduleRepository = this.repository.manager.getRepository(
+  async getModules(entityManager?: EntityManager) {
+    entityManager = entityManager || this.manager;
+
+    const moduleRepository = entityManager.getRepository(
       this.dependencies.entities.ModuleEntity
     );
 
@@ -81,17 +84,19 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       relations: { routes: true },
     });
 
+    this.modules = await this.getModules(entityManager);
+
     return modules as (ModuleEntity & { routes: ModuleRouteEntity[] })[];
   }
 
-  seed(manager?: EntityManager) {
-    manager = manager || this.manager;
+  seed(entityManager?: EntityManager) {
+    entityManager = entityManager || this.manager;
 
-    return manager.transaction(async (manager) => {
-      const accessControlRepository = manager.getRepository(
+    return entityManager.transaction(async (entityManager) => {
+      const accessControlRepository = entityManager.getRepository(
         this.repository.target
       );
-      const moduleRepository = manager.getRepository(
+      const moduleRepository = entityManager.getRepository(
         this.dependencies.entities.ModuleEntity
       );
       const [accessControls, roles, modules] = await Promise.all([
@@ -156,6 +161,8 @@ export default class AccessControlService extends BaseService<AccessControlEntit
 
         console.log(`Access controls seeded: ${result.length.toString()}`);
       }
+
+      await this.getModules(entityManager);
     });
   }
 

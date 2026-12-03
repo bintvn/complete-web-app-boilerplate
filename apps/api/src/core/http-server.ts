@@ -384,14 +384,14 @@ export default class HTTPServer {
   }
 
   private queueOpenapiRebuild(): Promise<void> {
-    const update = this.registryUpdate.then(() =>
-      this.rebuildOpenapiRegistry()
-    );
+    const update = this.registryUpdate.then(() => {
+      this.rebuildOpenapiRegistry();
+    });
     this.registryUpdate = update.catch(() => {});
     return update;
   }
 
-  private async rebuildOpenapiRegistry() {
+  private rebuildOpenapiRegistry() {
     const registry = new OpenAPIRegistry();
     registry.registerComponent('securitySchemes', 'bearerAuth', {
       type: 'http',
@@ -400,17 +400,6 @@ export default class HTTPServer {
     });
 
     const modules = [...this.modules];
-    let modulesDatabase:
-      | Awaited<ReturnType<AccessControlModule['service']['getModules']>>
-      | undefined;
-    try {
-      modulesDatabase = await this.accessControlModule?.service.getModules();
-    } catch (error) {
-      console.error(
-        'Failed to read route protection for OpenAPI; using router configuration',
-        error
-      );
-    }
 
     for (const module of modules) {
       if (!module.router) continue;
@@ -418,14 +407,15 @@ export default class HTTPServer {
       for (const route of module.router.routes) {
         if (route.documented === false) continue;
 
-        const storedRoute = modulesDatabase
-          ?.find((m) => m.code === module.name)
+        const storedRoute = this.accessControlModule?.service.modules
+          .find((m) => m.code === module.name)
           ?.routes.find(
             (r) =>
               r.method.toUpperCase() === route.method.toUpperCase() &&
               r.path === route.path
           );
         const isProtected = storedRoute?.protected ?? route.protected ?? false;
+
         registry.registerPath({
           ...route.routeConfig,
           security: isProtected ? [{ bearerAuth: [] }] : [],
