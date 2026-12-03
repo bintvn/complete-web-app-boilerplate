@@ -295,44 +295,6 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     return route?.protected;
   }
 
-  resetRouteProtection(container: MainContainer, manager?: EntityManager) {
-    return (manager ?? this.manager).transaction(async (transaction) => {
-      const repository = transaction.getRepository(
-        this.dependencies.entities.ModuleRouteEntity
-      );
-      const routes = await repository.find({
-        relations: { module: true },
-        withDeleted: true,
-      });
-      const settings = new Map<string, boolean>();
-      for (const module of Object.values(container)) {
-        for (const route of module.router?.routes ?? []) {
-          settings.set(
-            JSON.stringify([
-              module.name,
-              route.method.toUpperCase(),
-              route.path,
-            ]),
-            route.protected ?? false
-          );
-        }
-      }
-      const changed = routes.filter((route) => {
-        const key = JSON.stringify([
-          route.module?.code,
-          route.method.toUpperCase(),
-          route.path,
-        ]);
-        const value = settings.get(key);
-        if (value === undefined || value === route.protected) return false;
-        route.protected = value;
-        return true;
-      });
-      if (changed.length) await repository.save(changed);
-      return changed.length;
-    });
-  }
-
   middleware(
     route: { moduleCode: string; routePath: string },
     accessRole?: string
