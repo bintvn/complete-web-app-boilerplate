@@ -29,6 +29,7 @@ export interface AppConfig {
      * @default 3000
      */
     port: number;
+    trustedProxies: string[];
   };
   cors?: CorsOptions;
   auth: {
@@ -39,12 +40,10 @@ export interface AppConfig {
     adminRoleSlug: string;
     /**
      * @type {string}
-     * @default secret
      */
     accessSecret: string;
     /**
      * @type {string}
-     * @default secret
      */
     refreshSecret: string;
     /**
@@ -83,7 +82,6 @@ export interface AppConfig {
       /**
        * HMAC secret for verification codes.
        * @type {string}
-       * @default secret
        */
       otpSecret: string;
       /**
@@ -121,7 +119,6 @@ export interface AppConfig {
       name: string;
       /**
        * @type {string}
-       * @default secret
        */
       secret: string;
       /**

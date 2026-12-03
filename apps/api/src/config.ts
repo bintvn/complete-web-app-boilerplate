@@ -6,6 +6,11 @@ export default appConfig(() => {
     server: {
       host: process.env.HOST,
       port: process.env.PORT ? parseInt(process.env.PORT, 10) : undefined,
+      trustedProxies: process.env.TRUSTED_PROXIES
+        ? process.env.TRUSTED_PROXIES.split(',')
+            .map((value) => value.trim())
+            .filter(Boolean)
+        : [],
     },
     auth: {
       accessSecret: process.env.JWT_ACCESS_SECRET,

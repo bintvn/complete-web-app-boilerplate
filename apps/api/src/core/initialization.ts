@@ -18,6 +18,19 @@ export async function start() {
   let server: Server;
 
   try {
+    const missingSecrets = [
+      ['JWT_ACCESS_SECRET', appConfig.auth.accessSecret],
+      ['JWT_REFRESH_SECRET', appConfig.auth.refreshSecret],
+      ['OTP_SECRET', appConfig.auth.verification.otpSecret],
+      ['COOKIE_SECRET', appConfig.auth.cookie.secret],
+    ]
+      .filter(([, value]) => !value?.trim())
+      .map(([name]) => name);
+    if (missingSecrets.length) {
+      throw new Error(
+        `Required environment variables are missing or empty: ${missingSecrets.join(', ')}`
+      );
+    }
     const coreContainer = createCoreContainer(appConfig, dbMain);
     const appContainer = createAppContainer(appConfig, dbMain);
     const container = { ...coreContainer, ...appContainer };
@@ -45,6 +58,7 @@ export async function start() {
       port: appConfig.server.port,
       cookiesOptions: appConfig.auth.cookie,
       host: appConfig.server.host,
+      trustedProxies: appConfig.server.trustedProxies,
       accessControlModule: container.accessControlModule,
       securityModule: container.securityModule,
       authModule: container.authModule,

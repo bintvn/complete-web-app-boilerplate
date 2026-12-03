@@ -561,6 +561,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
 
     const routes = new Set([
       'GET /me',
+      'GET /refresh',
       'GET /session',
       'GET /sessions',
       'POST /sign-out',

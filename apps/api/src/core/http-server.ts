@@ -44,6 +44,7 @@ import type { AppConfig } from './types/app.types.js';
 export interface HTTPServerOptions {
   port: number;
   host: string;
+  trustedProxies?: string[];
   cors?: cors.CorsOptions;
   cookiesOptions: AppConfig['auth']['cookie'];
   /**
@@ -182,7 +183,7 @@ export default class HTTPServer {
 
     const app = express();
 
-    app.set('trust proxy', 1);
+    app.set('trust proxy', this.options.trustedProxies ?? []);
     app.use(helmet());
     app.use(this.blockedIPMiddleware.bind(this));
     app.use(this.corsMiddleware.bind(this));

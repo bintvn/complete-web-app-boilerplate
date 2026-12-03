@@ -29,8 +29,10 @@ import BaseController from '../../base.controller.js';
 import type z from 'zod';
 import type { AuthenticatedRequest } from '../../types/auth.types.js';
 import type { AppConfig } from '../../types/app.types.js';
+import { SignInRateLimiter } from './sign-in-rate-limiter.js';
 
 export class AuthController extends BaseController {
+  private readonly signInRateLimiter: SignInRateLimiter;
   constructor(
     protected readonly authService: AuthService,
     protected readonly config: AppConfig['auth'] & {
@@ -39,6 +41,7 @@ export class AuthController extends BaseController {
     }
   ) {
     super(authService);
+    this.signInRateLimiter = new SignInRateLimiter(config.signInRateLimit);
   }
 
   public signUp = (schema: {
@@ -58,15 +61,28 @@ export class AuthController extends BaseController {
     response: z.ZodType<AuthAccessToken>;
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
+      const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+      this.signInRateLimiter.checkIp(ip);
       this.checkOrigin(req, res, false);
 
       const parsed = schema.input.parse(req.body);
-      const result = await this.authService.signin(
-        {
-          ...parsed,
-        },
-        this.extractMetadata(req)
-      );
+      this.signInRateLimiter.checkAccount(ip, parsed.email);
+      let result;
+      try {
+        result = await this.authService.signin(
+          parsed,
+          this.extractMetadata(req)
+        );
+      } catch (error) {
+        if (
+          error instanceof AuthError &&
+          error.code === 'INVALID_CREDENTIALS'
+        ) {
+          this.signInRateLimiter.recordFailure(ip, parsed.email);
+        }
+        throw error;
+      }
+      this.signInRateLimiter.reset(ip, parsed.email);
 
       const accessToken: AuthAccessToken = {
         accessToken: result.accessToken,
@@ -402,13 +418,8 @@ export class AuthController extends BaseController {
   }
 
   private extractMetadata(req: Request): ClientMetadata {
-    const forwardedFor = req.headers['x-forwarded-for'];
-    const rawIp = Array.isArray(forwardedFor)
-      ? forwardedFor[0]
-      : forwardedFor?.split(',')[0]?.trim();
-
     return {
-      ipAddress: rawIp ?? req.ip ?? null,
+      ipAddress: req.ip ?? null,
       userAgent: req.headers['user-agent'] ?? null,
     };
   }

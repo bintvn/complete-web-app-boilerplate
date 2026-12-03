@@ -13,11 +13,12 @@ const defaultConfig: AppConfig = {
   server: {
     host: process.env.LISTEN_HOST || 'localhost',
     port: process.env.LISTEN_PORT ? parseInt(process.env.LISTEN_PORT) : 3000,
+    trustedProxies: [],
   },
   auth: {
     adminRoleSlug: process.env.ADMIN_ROLE_SLUG || 'admin',
-    accessSecret: 'secret',
-    refreshSecret: 'secret',
+    accessSecret: '',
+    refreshSecret: '',
     accessExpiresInSeconds: 3600,
     refreshExpiresInSeconds: 604800,
     issuer: 'api',
@@ -30,7 +31,7 @@ const defaultConfig: AppConfig = {
       ipEmailBlockMs: 900_000,
     },
     verification: {
-      otpSecret: 'secret',
+      otpSecret: '',
       codeTtlMinutes: 10,
       maxFailedAttempts: 5,
       sendCooldownMs: 60_000,
@@ -39,7 +40,7 @@ const defaultConfig: AppConfig = {
     },
     cookie: {
       name: 'auth_token',
-      secret: 'secret',
+      secret: '',
       expiresInSeconds: 604800,
     },
   },
