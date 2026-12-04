@@ -20,7 +20,14 @@ A starter project for building full-stack web applications. It brings a public-f
 
 ## API documentation
 
-Start the development API from the workspace root with `pnpm dev:api`. With the `HOST` and `PORT` values in `apps/api/.env.example`, the Scalar API reference is available at [http://127.0.0.1:3000/docs](http://127.0.0.1:3000/docs), and the OpenAPI JSON is available at [http://127.0.0.1:3000/openapi.json](http://127.0.0.1:3000/openapi.json).
+Start the development API from the workspace root with `pnpm dev:api`. With the `LISTEN_HOST` and `LISTEN_PORT` values in `apps/api/.env.example`, then copy `apps/api/.env.example` to `apps/api/.env.development` for local development, for production use `apps/api/.env.production`.
+Set `OTP_SECRET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` and `COOKIE_SECRET` to a dedicated random secret of at least 32 bytes in the API environment. For example, generate one locally with:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+The Scalar API reference is available at [http://127.0.0.1:3000/docs](http://127.0.0.1:3000/docs), and the OpenAPI JSON is available at [http://127.0.0.1:3000/openapi.json](http://127.0.0.1:3000/openapi.json).
 
 Protected operations require a Bearer access token. Scalar loads its interface assets from jsDelivr.
 
@@ -30,7 +37,7 @@ The home page fetches posts during prerendering, so the API must be running and 
 
 ## Email verification API
 
-Set `OTP_SECRET` to a dedicated random secret of at least 32 bytes in the API environment. For example, generate one locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, and `SMTP_FROM_EMAIL`. Set `SMTP_LOGIN_EMAIL` and `SMTP_LOGIN_PASSWORD` together if the SMTP server requires authentication. Development startup uses the existing TypeORM schema synchronization to create the verification table.
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, and `SMTP_FROM_EMAIL`. Set `SMTP_LOGIN_EMAIL` and `SMTP_LOGIN_PASSWORD` together if the SMTP server requires authentication. Development startup uses the existing TypeORM schema synchronization to create the verification table.
 
 These endpoints accept `application/json` and can be called before sign-in without cookies or an access token.
 
