@@ -14,7 +14,7 @@ import * as React from 'react';
 interface VerificationCodeEmailProps {
   validationCode: string;
   appName?: string;
-  expiryMinutes: number;
+  expiryMinutes?: number;
   subject?: string;
   title?: string;
   message?: string;
@@ -25,7 +25,7 @@ export const VerificationCodeEmail = ({
   appName = 'App',
   expiryMinutes = 10,
   title = 'Verify your email address',
-  message = 'Enter the following code to continue.',
+  message = 'Enter the following verification code to continue.',
 }: VerificationCodeEmailProps) => {
   const jsonLd = {
     '@context': 'http://schema.org',
@@ -46,26 +46,54 @@ export const VerificationCodeEmail = ({
         />
       </Head>
       <Preview>
-        {`Your ${appName} verification code is ${validationCode}. Valid for ${expiryMinutes} minutes.`}
+        {`${validationCode} is your ${appName} verification code`}
       </Preview>
       <Body style={main}>
         <Container style={container}>
-          <Heading style={h1}>{title}</Heading>
-          <Text style={text}>
-            {message} This code will expire in {expiryMinutes} minutes.
-          </Text>
-
-          <Section style={codeBox}>
-            <Text style={codeText}>{validationCode}</Text>
+          {/* Brand Header */}
+          <Section style={headerSection}>
+            <div style={brandBadge}>
+              <Text style={brandInitial}>
+                {appName.charAt(0).toUpperCase()}
+              </Text>
+            </div>
+            <Text style={brandName}>{appName}</Text>
           </Section>
 
-          <Text style={subtext}>
-            If you didn&apos;t request this code, you can safely ignore this
-            email. Never share this code with anyone.
-          </Text>
+          {/* Title & Message */}
+          <Heading style={heading}>{title}</Heading>
+          <Text style={paragraph}>{message}</Text>
+
+          {/* OTP Code Card */}
+          <Section style={codeCard}>
+            <Text style={codeLabel}>VERIFICATION CODE</Text>
+            <Text style={codeText}>{validationCode}</Text>
+            <Text style={expiryText}>
+              Expires in <strong>{expiryMinutes} minutes</strong>
+            </Text>
+          </Section>
+
+          {/* Security Notice */}
+          <Section style={noticeBox}>
+            <Text style={noticeText}>
+              If you didn’t request this code, you can safely ignore this email.
+              For your security, never share this code with anyone—even{' '}
+              {appName} support.
+            </Text>
+          </Section>
 
           <Hr style={hr} />
-          <Text style={footer}>{appName} Security Team</Text>
+
+          {/* Footer */}
+          <Section style={footerSection}>
+            <Text style={footerText}>
+              Sent automatically by <strong>{appName} Security</strong>. Please
+              do not reply directly to this email.
+            </Text>
+            <Text style={footerCopyright}>
+              © {new Date().getFullYear()} {appName}. All rights reserved.
+            </Text>
+          </Section>
         </Container>
       </Body>
     </Html>
@@ -74,69 +102,144 @@ export const VerificationCodeEmail = ({
 
 export default VerificationCodeEmail;
 
-// Styles
-const main = {
-  backgroundColor: '#f6f9fc',
+// --- Styles ---
+
+const main: React.CSSProperties = {
+  backgroundColor: '#f8fafc',
   fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, sans-serif',
-  padding: '40px 0',
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  padding: '48px 16px',
+  WebkitFontSmoothing: 'antialiased',
 };
 
-const container = {
+const container: React.CSSProperties = {
   backgroundColor: '#ffffff',
-  border: '1px solid #e6ebf1',
-  borderRadius: '8px',
+  border: '1px solid #e2e8f0',
+  borderRadius: '12px',
+  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
   margin: '0 auto',
-  padding: '40px 32px',
-  maxWidth: '480px',
+  maxWidth: '520px',
+  padding: '40px 36px',
 };
 
-const h1 = {
-  color: '#1a1f36',
-  fontSize: '24px',
-  fontWeight: '700',
+const headerSection: React.CSSProperties = {
+  marginBottom: '28px',
+};
+
+const brandBadge: React.CSSProperties = {
+  backgroundColor: '#0f172a',
+  borderRadius: '8px',
+  display: 'inline-block',
+  height: '32px',
+  lineHeight: '32px',
+  marginRight: '10px',
+  textAlign: 'center',
+  verticalAlign: 'middle',
+  width: '32px',
+};
+
+const brandInitial: React.CSSProperties = {
+  color: '#ffffff',
+  fontSize: '15px',
+  fontWeight: 700,
+  lineHeight: '32px',
+  margin: 0,
+};
+
+const brandName: React.CSSProperties = {
+  color: '#0f172a',
+  display: 'inline-block',
+  fontSize: '16px',
+  fontWeight: 600,
+  letterSpacing: '-0.01em',
+  margin: 0,
+  verticalAlign: 'middle',
+};
+
+const heading: React.CSSProperties = {
+  color: '#0f172a',
+  fontSize: '22px',
+  fontWeight: 700,
+  letterSpacing: '-0.02em',
   lineHeight: '1.3',
-  margin: '0 0 16px',
+  margin: '0 0 12px',
 };
 
-const text = {
-  color: '#3c4257',
+const paragraph: React.CSSProperties = {
+  color: '#475569',
   fontSize: '15px',
   lineHeight: '1.6',
   margin: '0 0 24px',
 };
 
-const codeBox = {
-  backgroundColor: '#f4f5f7',
-  borderRadius: '6px',
-  padding: '16px',
-  textAlign: 'center' as const,
-  margin: '0 0 24px',
+const codeCard: React.CSSProperties = {
+  backgroundColor: '#f8fafc',
+  border: '1px solid #e2e8f0',
+  borderRadius: '10px',
+  marginBottom: '24px',
+  padding: '24px 20px',
+  textAlign: 'center',
 };
 
-const codeText = {
-  color: '#1a1f36',
-  fontFamily: 'monospace',
-  fontSize: '32px',
-  fontWeight: '700',
-  letterSpacing: '8px',
-  margin: '0',
+const codeLabel: React.CSSProperties = {
+  color: '#64748b',
+  fontSize: '11px',
+  fontWeight: 600,
+  letterSpacing: '0.08em',
+  margin: '0 0 8px',
+  textTransform: 'uppercase',
 };
 
-const subtext = {
-  color: '#697386',
+const codeText: React.CSSProperties = {
+  color: '#0f172a',
+  fontFamily:
+    'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+  fontSize: '34px',
+  fontWeight: 700,
+  letterSpacing: '0.22em',
+  lineHeight: '1.2',
+  margin: '0 0 10px',
+  paddingLeft: '0.22em', // Menyeimbangkan visual letter-spacing di tengah
+};
+
+const expiryText: React.CSSProperties = {
+  color: '#64748b',
+  fontSize: '13px',
+  margin: 0,
+};
+
+const noticeBox: React.CSSProperties = {
+  backgroundColor: '#f8fafc',
+  borderLeft: '3px solid #cbd5e1',
+  borderRadius: '4px',
+  padding: '12px 16px',
+};
+
+const noticeText: React.CSSProperties = {
+  color: '#64748b',
   fontSize: '13px',
   lineHeight: '1.5',
-  margin: '0',
+  margin: 0,
 };
 
-const hr = {
-  borderColor: '#e6ebf1',
-  margin: '28px 0 20px',
+const hr: React.CSSProperties = {
+  borderColor: '#e2e8f0',
+  margin: '32px 0 20px',
 };
 
-const footer = {
-  color: '#8898aa',
+const footerSection: React.CSSProperties = {
+  textAlign: 'left',
+};
+
+const footerText: React.CSSProperties = {
+  color: '#94a3b8',
   fontSize: '12px',
-  margin: '0',
+  lineHeight: '1.5',
+  margin: '0 0 6px',
+};
+
+const footerCopyright: React.CSSProperties = {
+  color: '#cbd5e1',
+  fontSize: '12px',
+  margin: 0,
 };

@@ -188,12 +188,14 @@ export default class MailService extends BaseService<MailEntity> {
     const subject = 'New sign-in to your account';
     const details = {
       appName: this.appName,
-      loginTime: params.loginTime.toISOString(),
+      loginTime: params.loginTime,
       ipAddress: params.ipAddress || 'Unknown',
       userAgent: params.userAgent || 'Unknown',
     };
-    const text = `Your account was signed in successfully. Time (UTC): ${details.loginTime}. IP address: ${details.ipAddress}. Device: ${details.userAgent}. If you do not recognize this sign-in, change your password and revoke unfamiliar sessions.`;
-    const html = await renderEmail(LoginNotificationEmail, details);
+    const [html, text] = await Promise.all([
+      renderEmail(LoginNotificationEmail, details),
+      renderEmail(LoginNotificationEmail, details, { plainText: true }),
+    ]);
     let sent = false;
     try {
       const result = await this.transporter.sendMail({
@@ -237,7 +239,7 @@ export default class MailService extends BaseService<MailEntity> {
       appName: this.appName,
       oldEmail: params.oldEmail,
       newEmail: params.newEmail,
-      changedAt: params.changedAt.toISOString(),
+      changedAt: params.changedAt,
     };
     const [html, text] = await Promise.all([
       renderEmail(EmailChangedNotificationEmail, props),
