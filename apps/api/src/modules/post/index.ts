@@ -72,6 +72,7 @@ export default class PostModule extends BaseModule<
         ...this.router.commonErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -83,6 +84,7 @@ export default class PostModule extends BaseModule<
       operationId: `detail:${this.name}`,
       request: { params: id },
       protected: true,
+      auth: ['session', 'api-key'],
       responses: {
         200: {
           description: `Get details of a ${this.name}.`,
@@ -120,13 +122,14 @@ export default class PostModule extends BaseModule<
           description: `Details of a ${this.name} created.`,
           content: {
             'application/json': {
-              schema: z.array(this.schema.postSchema),
+              schema: this.schema.postSchema,
             },
           },
         },
         ...this.router.writeErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -153,6 +156,7 @@ export default class PostModule extends BaseModule<
         input: this.schema.updatePostSchema,
       }),
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -170,6 +174,7 @@ export default class PostModule extends BaseModule<
         ...this.router.commonErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
   }
 }

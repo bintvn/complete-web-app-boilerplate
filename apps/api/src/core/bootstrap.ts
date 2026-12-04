@@ -7,6 +7,7 @@ import IndexModule from './modules/index/index.js';
 import MailModule from './modules/mail/index.js';
 import UserModule from './modules/user/index.js';
 import SecurityModule from './modules/security/index.js';
+import ApiKeyModule from './modules/api-key/index.js';
 
 export type CoreContainer = ReturnType<typeof createCoreContainer>;
 
@@ -50,6 +51,12 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
     dataSource,
     routePath: '/security',
   });
+  const apiKeyModule = new ApiKeyModule(
+    dataSource,
+    accessControlModule.service,
+    config.auth.adminRoleSlug,
+    config.apiKeyRateLimit
+  );
 
   return {
     indexModule,
@@ -59,6 +66,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
     roleModule,
     userModule,
     securityModule,
+    apiKeyModule,
   };
 };
 

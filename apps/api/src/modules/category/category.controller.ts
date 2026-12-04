@@ -23,9 +23,7 @@ export default class CategoryController extends BaseController<CategoryService> 
     return async (_request: Request, response: Response) => {
       const categories = await this.service.getAllWithRelations();
 
-      response.json(
-        categories.map((category) => toResponse(schema.response, category))
-      );
+      response.json(toResponse(schema.response, categories));
     };
   };
 

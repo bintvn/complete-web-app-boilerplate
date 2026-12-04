@@ -13,7 +13,8 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "test:openapi": "cross-env NODE_ENV=development REDIRECT_TRAILING_SLASH=false tsx --test test/openapi.test.mjs && cross-env NODE_ENV=production REDIRECT_TRAILING_SLASH=true tsx --test test/openapi.test.mjs",
+    "test:openapi": "node test/run-openapi-tests.mjs",
+    "test:api-key": "node --import tsx --test --test-concurrency=1 test/api-key-*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [

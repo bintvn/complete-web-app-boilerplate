@@ -3,6 +3,29 @@ import { appConfig } from './core/app-config.js';
 export default appConfig(() => {
   return {
     appName: process.env.APP_NAME,
+    apiKeyRateLimit: {
+      ipMax: process.env.API_KEY_IP_MAX
+        ? Number(process.env.API_KEY_IP_MAX)
+        : undefined,
+      ipWindowMs: process.env.API_KEY_IP_WINDOW_MS
+        ? Number(process.env.API_KEY_IP_WINDOW_MS)
+        : undefined,
+      keyMax: process.env.API_KEY_KEY_MAX
+        ? Number(process.env.API_KEY_KEY_MAX)
+        : undefined,
+      keyWindowMs: process.env.API_KEY_KEY_WINDOW_MS
+        ? Number(process.env.API_KEY_KEY_WINDOW_MS)
+        : undefined,
+      createMax: process.env.API_KEY_CREATE_MAX
+        ? Number(process.env.API_KEY_CREATE_MAX)
+        : undefined,
+      createWindowMs: process.env.API_KEY_CREATE_WINDOW_MS
+        ? Number(process.env.API_KEY_CREATE_WINDOW_MS)
+        : undefined,
+      maxEntries: process.env.API_KEY_MAX_ENTRIES
+        ? Number(process.env.API_KEY_MAX_ENTRIES)
+        : undefined,
+    },
     server: {
       host: process.env.HOST,
       port: process.env.PORT ? parseInt(process.env.PORT, 10) : undefined,

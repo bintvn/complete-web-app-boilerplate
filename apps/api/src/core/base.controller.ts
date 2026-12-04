@@ -10,7 +10,8 @@ import {
 import { patchIdSchema } from '@complete-web-app-boilerplate/shared/core/validation';
 import type { CoreBaseService } from './core-base.service.js';
 import type {
-  AccessTokenPayload,
+  AuthContext,
+  SessionAuthContext,
   AuthenticatedRequest,
 } from './types/auth.types.js';
 
@@ -55,9 +56,15 @@ export default abstract class BaseController<
     return value;
   }
 
-  protected requireAuth(req: AuthenticatedRequest): AccessTokenPayload {
-    if (!req.auth) throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
+  protected requireAuth(req: AuthenticatedRequest): SessionAuthContext {
+    if (!req.auth || req.auth.method !== 'session')
+      throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
 
+    return req.auth;
+  }
+
+  protected requireIdentity(req: AuthenticatedRequest): AuthContext {
+    if (!req.auth) throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
     return req.auth;
   }
 }

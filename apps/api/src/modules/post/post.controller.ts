@@ -12,6 +12,21 @@ import { toResponse } from '../../core/response-serializer.js';
 import BaseController from '../../core/base.controller.js';
 import type z from 'zod';
 import type { AuthenticatedRequest } from '../../core/types/auth.types.js';
+import type { PostEntity } from './entities/post.entity.js';
+
+const postDetails = (post: PostEntity) => ({
+  id: post.id,
+  createdAt: post.createdAt,
+  updatedAt: post.updatedAt,
+  disabled: post.disabled,
+  title: post.title,
+  slug: post.slug,
+  content: post.content,
+  user: post.user,
+  categories: (post.categoryPosts ?? []).flatMap((item) =>
+    item.category ? [item.category] : []
+  ),
+});
 
 export default class PostController extends BaseController<PostService> {
   readonly name = 'post';
@@ -24,7 +39,7 @@ export default class PostController extends BaseController<PostService> {
     return async (_request: Request, response: Response) => {
       const posts = await this.service.getAllWithRelations();
 
-      response.json(posts.map((post) => toResponse(schema.response, post)));
+      response.json(toResponse(schema.response, posts));
     };
   };
 
@@ -37,7 +52,7 @@ export default class PostController extends BaseController<PostService> {
           `${this.name} with ID ${request.params.id} not found`
         );
 
-      response.json(toResponse(schema.response, post));
+      response.json(toResponse(schema.response, postDetails(post)));
     };
   };
 
@@ -46,18 +61,22 @@ export default class PostController extends BaseController<PostService> {
     response: z.ZodType<PostSchema>;
   }) => {
     return async (request: AuthenticatedRequest, response: Response) => {
-      const auth = this.requireAuth(request);
+      const auth = this.requireIdentity(request);
       const data = parseBody(schema.input, request.body);
       const post = await this.service.create({
         user: {
-          id: auth.sub,
+          id: auth.userId,
         },
         title: data.title,
         content: data.content,
         slug: data.slug,
       });
 
-      response.status(201).json(toResponse(schema.response, post));
+      const fullPost = await this.service.getWithRelations(post.id);
+      if (!fullPost) throw new NotFoundError('Created post not found');
+      response
+        .status(201)
+        .json(toResponse(schema.response, postDetails(fullPost)));
     };
   };
 

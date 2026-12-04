@@ -32,6 +32,15 @@ export interface AppConfig {
     trustedProxies: string[];
   };
   cors?: CorsOptions;
+  apiKeyRateLimit: {
+    ipMax: number;
+    ipWindowMs: number;
+    keyMax: number;
+    keyWindowMs: number;
+    createMax: number;
+    createWindowMs: number;
+    maxEntries: number;
+  };
   auth: {
     /**
      * @type {string}

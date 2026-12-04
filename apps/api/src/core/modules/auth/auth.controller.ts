@@ -179,8 +179,8 @@ export class AuthController extends BaseController {
         throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
       await this.authService.validateRefreshTokenForSession(
         refreshToken.refreshToken,
-        auth.sub,
-        auth.sid
+        auth.userId,
+        auth.sessionId
       );
       res.set('Cache-Control', 'no-store');
       res.status(200).json(toResponse(schema.response, refreshToken));
@@ -190,7 +190,7 @@ export class AuthController extends BaseController {
   public me = (schema: { response: z.ZodType<AuthMe> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      const data = await this.authService.me(auth.sub);
+      const data = await this.authService.me(auth.userId);
       const result: AuthMe = {
         id: data.id,
         createdAt: data.createdAt.toJSON(),
@@ -209,7 +209,7 @@ export class AuthController extends BaseController {
   public session = (schema: { response: z.ZodType<SessionInfo> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      const data = await this.authService.getSession(auth.sub, auth.sid);
+      const data = await this.authService.getSession(auth.userId, auth.sessionId);
 
       res.status(200).json(toResponse(schema.response, data));
     };
@@ -218,7 +218,7 @@ export class AuthController extends BaseController {
   public sessions = (schema: { response: z.ZodType<SessionInfo[]> }) => {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
-      const data = await this.authService.getActiveSessions(auth.sub, auth.sid);
+      const data = await this.authService.getActiveSessions(auth.userId, auth.sessionId);
 
       res.status(200).json(toResponse(schema.response, data));
     };
@@ -228,7 +228,7 @@ export class AuthController extends BaseController {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       this.checkOrigin(req, res, false);
-      await this.authService.signout(auth.sid, auth.sub);
+      await this.authService.signout(auth.sessionId, auth.userId);
       this.clearRefreshCookie(res);
 
       res.status(200).json(toResponse(schema.response, { success: true }));
@@ -239,7 +239,7 @@ export class AuthController extends BaseController {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       this.checkOrigin(req, res, false);
-      await this.authService.signoutAll(auth.sub);
+      await this.authService.signoutAll(auth.userId);
       this.clearRefreshCookie(res);
 
       res.status(200).json(toResponse(schema.response, { success: true }));
@@ -262,7 +262,7 @@ export class AuthController extends BaseController {
       }
 
       await this.authService.revokeSession(
-        auth.sub,
+        auth.userId,
         targetSessionId as unknown as SessionEntity['id']
       );
 
@@ -284,8 +284,8 @@ export class AuthController extends BaseController {
       const parsed = schema.input.parse(req.body);
 
       await this.authService.changePassword({
-        userId: auth.sub,
-        currentSessionId: auth.sid,
+        userId: auth.userId,
+        currentSessionId: auth.sessionId,
         oldPassword: parsed.oldPassword,
         newPassword: parsed.newPassword,
         ...(parsed.revokeOtherSessions !== undefined
@@ -311,7 +311,7 @@ export class AuthController extends BaseController {
       const parsed = schema.input.parse(req.body);
 
       await this.authService.changeEmail({
-        userId: auth.sub,
+        userId: auth.userId,
         newEmail: parsed.newEmail,
       });
 
@@ -333,7 +333,7 @@ export class AuthController extends BaseController {
       const auth = this.requireAuth(req);
       const { newEmail, code } = schema.input.parse(req.body);
 
-      await this.authService.verifyChangedEmail(auth.sub, newEmail, code);
+      await this.authService.verifyChangedEmail(auth.userId, newEmail, code);
 
       res.status(200).json(
         toResponse(schema.response, {

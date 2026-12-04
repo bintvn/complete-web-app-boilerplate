@@ -27,6 +27,7 @@ import type {
   AuthenticatedRequest,
   BearerAuthLocals,
   RefreshTokenPayload,
+  SessionAuthContext,
 } from '../../types/auth.types.js';
 import { CoreBaseService } from '../../core-base.service.js';
 import type UserService from '../user/user.service.js';
@@ -1124,7 +1125,9 @@ export class AuthService extends CoreBaseService {
       );
 
       request.auth = {
-        ...auth,
+        method: 'session',
+        userId: auth.sub,
+        sessionId: auth.sid,
         roles: roleUsers
           .map((item) => item.role?.slug)
           .filter((role): role is string => role !== undefined),
@@ -1136,8 +1139,9 @@ export class AuthService extends CoreBaseService {
     }
   };
 
-  public requireAuth(req: AuthenticatedRequest): AccessTokenPayload {
-    if (!req.auth) throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
+  public requireAuth(req: AuthenticatedRequest): SessionAuthContext {
+    if (!req.auth || req.auth.method !== 'session')
+      throw new AuthError('Unauthorized', 401, 'TOKEN_MISSING');
 
     return req.auth;
   }

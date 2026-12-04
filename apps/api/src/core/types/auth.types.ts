@@ -9,6 +9,22 @@ export interface AccessTokenPayload extends JwtPayload {
   type: 'access';
 }
 
+export type SessionAuthContext = {
+  method: 'session';
+  userId: string;
+  sessionId: string;
+  roles: string[];
+};
+
+export type ApiKeyAuthContext = {
+  method: 'api-key';
+  userId: string;
+  apiKeyId: string;
+  roles: string[];
+};
+
+export type AuthContext = SessionAuthContext | ApiKeyAuthContext;
+
 export interface RefreshTokenPayload extends JwtPayload {
   sub: string;
   sid: string;
@@ -26,7 +42,7 @@ export interface AuthenticatedRequest<
   ReqQuery = ParsedQs,
   Locals extends Record<string, unknown> = Record<string, unknown>,
 > extends Request<P, ResBody, ReqBody, ReqQuery, Locals> {
-  auth?: AccessTokenPayload;
+  auth?: AuthContext;
 }
 
 export interface BearerAuthLocals {

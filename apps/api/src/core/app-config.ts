@@ -10,6 +10,15 @@ import type {
 const defaultConfig: AppConfig = {
   isDev: !dirname(fileURLToPath(import.meta.url)).includes('dist'),
   appName: process.env.APP_NAME || 'API',
+  apiKeyRateLimit: {
+    ipMax: 120,
+    ipWindowMs: 60000,
+    keyMax: 600,
+    keyWindowMs: 60000,
+    createMax: 5,
+    createWindowMs: 3600000,
+    maxEntries: 10000,
+  },
   server: {
     host: process.env.LISTEN_HOST || 'localhost',
     port: process.env.LISTEN_PORT ? parseInt(process.env.LISTEN_PORT) : 3000,

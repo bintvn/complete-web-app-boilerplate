@@ -24,11 +24,15 @@ import {
   UnauthorizedError,
   isAppError,
   ValidationError,
+  TooManyRequestsError,
 } from './errors.js';
 import { QueryFailedError } from 'typeorm';
-import type { BearerAuthLocals } from './types/auth.types.js';
+import type {
+  AuthenticatedRequest,
+  BearerAuthLocals,
+} from './types/auth.types.js';
 import { ZodError } from 'zod';
-import type Router from './route.js';
+import { routeSecurity, type default as Router } from './route.js';
 import {
   OpenApiGeneratorV31,
   OpenAPIRegistry,
@@ -36,10 +40,20 @@ import {
 import type AuthModule from './modules/auth/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
 import type SecurityModule from './modules/security/index.js';
+import type ApiKeyModule from './modules/api-key/index.js';
 import type BaseModule from './base.module.js';
 import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
 import cookieParser from 'cookie-parser';
 import type { AppConfig } from './types/app.types.js';
+
+const safeRequestPath = (url: string) =>
+  (url.split('?')[0] ?? '').replace(
+    /sk_[0-9a-f]{32}_[0-9a-f]{64}/gi,
+    '[REDACTED]'
+  );
+morgan.token<Request>('safe-path', (request) =>
+  safeRequestPath(request.originalUrl)
+);
 
 export interface HTTPServerOptions {
   port: number;
@@ -61,6 +75,7 @@ export interface HTTPServerOptions {
   authModule?: AuthModule;
   accessControlModule?: AccessControlModule;
   securityModule?: SecurityModule;
+  apiKeyModule?: ApiKeyModule;
 }
 
 export default class HTTPServer {
@@ -191,7 +206,7 @@ export default class HTTPServer {
     app.use(cookieParser(this.options.cookiesOptions.secret));
     app.use(
       morgan(
-        ':date[iso] :remote-addr :remote-user ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent"'
+        ':date[iso] :remote-addr :remote-user ":method :safe-path HTTP/:http-version" :status :res[content-length] ":user-agent"'
       )
     );
     app.use(express.json());
@@ -322,29 +337,107 @@ export default class HTTPServer {
         );
 
         const authMiddleware = this.authModule?.service.middleware;
-        const accessMiddleware = this.accessControlModule?.service.middleware({
-          moduleCode: router.name,
-          routePath: route.path,
-        });
-        const resolveProtection: RequestHandler = (
-          _request,
-          response,
-          next
-        ) => {
-          const isProtected =
+        const accessMiddleware = this.accessControlModule?.service.middleware(
+          {
+            moduleCode: router.name,
+            routePath: route.path,
+            permission: route.permission,
+          },
+          undefined,
+          this.options.apiKeyModule?.service
+        );
+        const resolveProtection: RequestHandler = (request, response, next) => {
+          const storedProtected =
             this.accessControlModule?.service.getRouteProtected(
               router.name,
               route.method,
               route.path
-            ) ??
-            route.protected ??
-            false;
+            );
+          const isProtected = route.auth !== false || storedProtected === true;
           response.locals.routeProtected = isProtected;
-          if (isProtected && !authMiddleware) {
+          if (isProtected) {
+            const authorization = request.headersDistinct.authorization ?? [];
+            const apiKeys = request.headersDistinct['x-api-key'] ?? [];
+            if (authorization.length > 0 && apiKeys.length > 0) {
+              next(
+                new BadRequestError(
+                  'Multiple authentication credentials',
+                  undefined,
+                  'AMBIGUOUS_CREDENTIALS'
+                )
+              );
+              return;
+            }
+            if (
+              apiKeys.length > 1 ||
+              (apiKeys.length === 1 &&
+                (!apiKeys[0]?.trim() || apiKeys[0].includes(',')))
+            ) {
+              next(
+                new BadRequestError(
+                  'Malformed API key header',
+                  undefined,
+                  'API_KEY_HEADER_INVALID'
+                )
+              );
+              return;
+            }
+          }
+          next();
+        };
+        const authenticate: RequestHandler = async (
+          request: AuthenticatedRequest,
+          response,
+          next
+        ) => {
+          if (!response.locals.routeProtected) {
+            next();
+            return;
+          }
+          const apiKey = request.headersDistinct['x-api-key']?.[0];
+          if (apiKey !== undefined) {
+            if (
+              route.auth === false ||
+              !route.auth?.includes('api-key') ||
+              !this.options.apiKeyModule ||
+              !accessMiddleware
+            ) {
+              next(new UnauthorizedError('Invalid API key', 'API_KEY_INVALID'));
+              return;
+            }
+            const apiKeyModule = this.options.apiKeyModule;
+            const ipRetry = apiKeyModule.ipLimiter.consume(
+              request.ip ?? 'unknown'
+            );
+            if (ipRetry !== null) {
+              response.set('Retry-After', String(ipRetry));
+              next(new TooManyRequestsError());
+              return;
+            }
+            try {
+              const identity = await apiKeyModule.service.authenticate(apiKey);
+              const retry = apiKeyModule.keyLimiter.consume(identity.apiKeyId);
+              if (retry !== null) {
+                response.set('Retry-After', String(retry));
+                next(new TooManyRequestsError());
+                return;
+              }
+              request.auth = identity;
+              next();
+            } catch (error) {
+              next(error);
+            }
+            return;
+          }
+          if (route.auth !== false && !route.auth?.includes('session')) {
+            next(new UnauthorizedError('Invalid API key', 'API_KEY_INVALID'));
+            return;
+          }
+          if (!authMiddleware) {
             next(new UnauthorizedError('Authentication is unavailable'));
             return;
           }
-          next();
+          return authMiddleware(request, response, next);
         };
         const conditional =
           (middleware?: RequestHandler): RequestHandler =>
@@ -359,7 +452,7 @@ export default class HTTPServer {
         moduleRouter[route.method](
           path,
           resolveProtection,
-          conditional(authMiddleware),
+          authenticate,
           conditional(accessMiddleware),
           route.handler
         );
@@ -452,6 +545,11 @@ export default class HTTPServer {
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
+    registry.registerComponent('securitySchemes', 'apiKeyAuth', {
+      type: 'apiKey',
+      in: 'header',
+      name: 'X-API-Key',
+    });
 
     const modules = [...this.modules];
 
@@ -467,11 +565,14 @@ export default class HTTPServer {
               r.path === route.path
           );
         if (!(storedRoute?.documented ?? route.documented ?? true)) continue;
-        const isProtected = storedRoute?.protected ?? route.protected ?? false;
+        const auth =
+          route.auth === false && storedRoute?.protected
+            ? ['session' as const]
+            : (route.auth ?? false);
 
         registry.registerPath({
           ...route.routeConfig,
-          security: isProtected ? [{ bearerAuth: [] }] : [],
+          security: routeSecurity(auth),
           path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
         });
       }
@@ -506,7 +607,7 @@ export default class HTTPServer {
     response.status(404).json({
       success: false,
       code: 'ROUTE_NOT_FOUND',
-      message: `Route ${request.method} ${request.originalUrl} not found`,
+      message: `Route ${request.method} ${safeRequestPath(request.path)} not found`,
     });
   }
 
@@ -560,7 +661,21 @@ export default class HTTPServer {
       return;
     }
 
-    console.error('Unhandled error:', error);
+    if (error instanceof QueryFailedError) {
+      // Driver errors can contain SQL parameters, including credential hashes.
+      const driverError: unknown = error.driverError;
+      const code =
+        driverError &&
+        typeof driverError === 'object' &&
+        'code' in driverError &&
+        typeof driverError.code === 'string' &&
+        /^[A-Z0-9_]+$/.test(driverError.code)
+          ? driverError.code
+          : 'QUERY_FAILED';
+      console.error('Unhandled database error:', code);
+    } else {
+      console.error('Unhandled error:', error);
+    }
 
     res.status(500).json({
       success: false,

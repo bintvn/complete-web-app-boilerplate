@@ -20,7 +20,10 @@ export default class PostService extends BaseService<
   }
 
   getWithRelations(id: string) {
-    return this.repository.findOne({ where: { id }, relations });
+    return this.repository.findOne({
+      where: { id },
+      relations: { ...relations, user: true },
+    });
   }
 
   update(id: PostEntity['id'], newData: UpdatePostInput) {

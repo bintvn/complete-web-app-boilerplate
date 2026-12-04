@@ -1,5 +1,37 @@
 # API configuration
 
+## API keys
+
+API keys are intended for server integrations. An administrator registers an eligible module using `POST /api-key/modules` with `{ "moduleId": "<module-uuid>" }`; `GET /api-key/modules` lists registrations and `DELETE /api-key/modules/<id>` disables a registration. Only modules with a route explicitly configured to accept API keys can be registered. No modules are registered automatically.
+
+With a session bearer token, call `GET /api-key/available-modules` to see registered modules and the current user's permission limits. Create a key with `POST /api-key`:
+
+```json
+{
+  "name": "Automation",
+  "expiresAt": null,
+  "permissions": [
+    {
+      "apiKeyModuleId": "<registration-uuid>",
+      "canCreate": false,
+      "canRead": true,
+      "canUpdate": false,
+      "canDelete": false
+    }
+  ]
+}
+```
+
+The response contains the complete secret only once and is marked `Cache-Control: no-store`. Store it securely. Use `X-API-Key: sk_<keyId>_<secret>` on a route that accepts API keys. List and inspect your keys with `GET /api-key` and `GET /api-key/<id>`, update with `PATCH /api-key/<id>`, and permanently revoke with `POST /api-key/<id>/revoke`. Logout does not revoke keys. Revoked or expired keys and keys belonging to disabled or deleted users are rejected.
+
+Effective access requires an eligible route, an active registry entry, the owner's current module permission, and the key's permission; business data checks still apply. To enable a business route, declare `auth: ['session', 'api-key']` on that route. CRUD permissions follow HTTP methods; set `permission` explicitly for custom actions whose required permission differs. Existing `protected: true` routes remain session-only. Management routes always require a session.
+
+API key rate limits are in memory: by default 120 attempts per IP per minute, 600 requests per key per minute, and five key creations per user per hour. `API_KEY_IP_MAX`, `API_KEY_IP_WINDOW_MS`, `API_KEY_KEY_MAX`, `API_KEY_KEY_WINDOW_MS`, `API_KEY_CREATE_MAX`, `API_KEY_CREATE_WINDOW_MS`, and `API_KEY_MAX_ENTRIES` configure them. Limits are per process, reset on restart, and are not shared across workers or instances. `Retry-After` is returned when limited. Client IP uses the configured trusted proxies.
+
+In development, registered module entities are synchronized by the existing development startup. This adds the API key tables and route metadata; no migration is provided. Do not reset existing data.
+
+Run `npm run test:api-key` for the API key checks. To include the MySQL integration tests, set `RUN_API_KEY_DB_TESTS=true` and run the same command from `apps/api`; they use `.env.development`. Transactional tests roll back their fixtures. The cross-process test commits uniquely named fixtures and removes them after stopping its workers. The HTTP integration test skips if the post module already has an API key registration, to preserve that registration. Run `npm run test:openapi` to check both configured OpenAPI environments.
+
 Set `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_SECRET`, and `COOKIE_SECRET` to non-empty secret values in the environment before starting the API. Use independently generated secrets and keep them private.
 
 `TRUSTED_PROXIES` is an optional comma-separated list of trusted proxy IP addresses or CIDR ranges, for example `127.0.0.1,10.0.0.0/8`. Its default is empty, so forwarded client IP headers are ignored. Configure only proxies under your control and ensure the last trusted proxy sanitizes forwarded headers. Client IPs are used for IP blocking, sign-in limiting, and session metadata.

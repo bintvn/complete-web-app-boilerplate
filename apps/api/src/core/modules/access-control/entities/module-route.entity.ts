@@ -22,6 +22,12 @@ export class ModuleRouteEntity extends BaseEntity {
   })
   protected: boolean;
 
+  @Column({ name: 'api_key_allowed', type: 'boolean', default: false })
+  apiKeyAllowed: boolean;
+
+  @Column({ name: 'session_allowed', type: 'boolean', default: true })
+  sessionAllowed: boolean;
+
   @Column({
     name: 'documented',
     type: 'boolean',

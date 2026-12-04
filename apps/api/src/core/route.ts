@@ -16,6 +16,45 @@ import type { AuthenticatedRequest } from './types/auth.types.js';
 
 type DefaultParams = Request['params'];
 
+export type AuthMethod = 'session' | 'api-key';
+export type RouteAuth = false | AuthMethod[];
+export type RoutePermission =
+  'canCreate' | 'canRead' | 'canUpdate' | 'canDelete';
+
+export function normalizeRouteAuth(route: {
+  auth?: RouteAuth;
+  protected?: boolean;
+}): RouteAuth {
+  if (route.auth !== undefined) {
+    if (
+      route.auth !== false &&
+      (route.auth.length === 0 ||
+        new Set(route.auth).size !== route.auth.length ||
+        route.auth.some(
+          (method) => !new Set<string>(['session', 'api-key']).has(method)
+        ))
+    ) {
+      throw new Error('Invalid route authentication methods');
+    }
+    if (
+      route.protected !== undefined &&
+      route.protected !== (route.auth !== false)
+    ) {
+      throw new Error('Conflicting route auth and protected settings');
+    }
+    return route.auth;
+  }
+  return route.protected ? ['session'] : false;
+}
+
+export function routeSecurity(auth: RouteAuth): Record<string, string[]>[] {
+  return auth === false
+    ? []
+    : auth.map((method) => ({
+        [method === 'session' ? 'bearerAuth' : 'apiKeyAuth']: [],
+      }));
+}
+
 export type Route<P = DefaultParams> = {
   path: string;
   method:
@@ -23,6 +62,8 @@ export type Route<P = DefaultParams> = {
   handler: RouteHandler<P>;
   routeConfig: RouteConfig;
   protected?: boolean;
+  auth?: RouteAuth;
+  permission?: RoutePermission;
   documented?: boolean;
   summary: string;
   description?: string;
@@ -79,6 +120,11 @@ export default class Router {
   }
 
   public register<P = DefaultParams>(route: Omit<Route<P>, 'routeConfig'>) {
+    const auth = normalizeRouteAuth(route);
+    const responses =
+      auth !== false && auth.includes('api-key')
+        ? { ...route.responses, 429: this.rateLimitError }
+        : route.responses;
     const path =
       route.path === '/'
         ? this.options.routePath
@@ -89,6 +135,7 @@ export default class Router {
 
     const newRoute: Route<P> = {
       ...route,
+      auth,
       documented: route.documented ?? true,
       routeConfig: {
         tags,
@@ -97,9 +144,9 @@ export default class Router {
         summary: route.summary,
         description: route.description,
         operationId: route.operationId,
-        security: route.protected ? [{ bearerAuth: [] }] : undefined,
+        security: routeSecurity(auth),
         request: route.request,
-        responses: route.responses,
+        responses,
       },
     };
 
@@ -256,6 +303,13 @@ export default class Router {
 
   private jsonResponse(description: string, schema: z.ZodType) {
     return { description, content: { 'application/json': { schema } } };
+  }
+
+  public get rateLimitError(): ResponseConfig {
+    return {
+      ...this.jsonResponse('Rate limit exceeded.', documentedApiErrorSchema),
+      headers: { 'Retry-After': { schema: { type: 'integer', minimum: 1 } } },
+    };
   }
 
   get errors() {

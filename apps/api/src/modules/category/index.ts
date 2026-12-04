@@ -70,6 +70,7 @@ export default class CategoryModule extends BaseModule {
         ...this.router.commonErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -81,6 +82,7 @@ export default class CategoryModule extends BaseModule {
       operationId: `detail:${this.name}`,
       request: { params: id },
       protected: true,
+      auth: ['session', 'api-key'],
       responses: {
         200: {
           description: `Get details of a category.`,
@@ -108,7 +110,7 @@ export default class CategoryModule extends BaseModule {
           required: true,
           content: {
             'application/json': {
-              schema: this.schema.categoryBaseSchema,
+              schema: this.schema.createCategorySchema,
             },
           },
         },
@@ -118,13 +120,14 @@ export default class CategoryModule extends BaseModule {
           description: `Details of a category created.`,
           content: {
             'application/json': {
-              schema: z.array(this.schema.categoryBaseSchema),
+              schema: this.schema.categoryBaseSchema,
             },
           },
         },
         ...this.router.writeErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -152,6 +155,7 @@ export default class CategoryModule extends BaseModule {
         response: this.schema.categoryBaseSchema,
       }),
       protected: true,
+      auth: ['session', 'api-key'],
     });
     this.router.register({
       path: '/:id',
@@ -169,6 +173,7 @@ export default class CategoryModule extends BaseModule {
         ...this.router.commonErrors,
       },
       protected: true,
+      auth: ['session', 'api-key'],
     });
   }
 }

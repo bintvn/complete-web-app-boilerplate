@@ -9,6 +9,7 @@ import createRedisClient from './redis.js';
 import HTTPServer, { HTTPServerStartUpFailed } from './http-server.js';
 import packageJson from '../../../../package.json' with { type: 'json' };
 import { Server } from 'http';
+import type ApiKeyModule from './modules/api-key/index.js';
 
 const dbMain = dataSource(appConfig);
 const redisClient = createRedisClient(appConfig.redis);
@@ -16,6 +17,7 @@ const redisClient = createRedisClient(appConfig.redis);
 export async function start() {
   let isShuttingDown = false;
   let server: Server;
+  let apiKeyModule: ApiKeyModule | undefined;
 
   try {
     const missingSecrets = [
@@ -32,6 +34,7 @@ export async function start() {
       );
     }
     const coreContainer = createCoreContainer(appConfig, dbMain);
+    apiKeyModule = coreContainer.apiKeyModule;
     const appContainer = createAppContainer(appConfig, dbMain);
     const container = { ...coreContainer, ...appContainer };
 
@@ -63,6 +66,7 @@ export async function start() {
       accessControlModule: container.accessControlModule,
       securityModule: container.securityModule,
       authModule: container.authModule,
+      apiKeyModule: container.apiKeyModule,
       openapiGenerateDocumentConfig: {
         openapi: '3.1.1',
         info: { title: appConfig.appName, version: packageJson.version },
@@ -83,6 +87,7 @@ export async function start() {
   }
 
   async function handleStartupFailure(error: unknown) {
+    apiKeyModule?.close();
     let errorMessage: string;
 
     if (error instanceof Error) {
@@ -135,6 +140,7 @@ export async function start() {
 
     try {
       await closeHttpServer();
+      apiKeyModule?.close();
 
       if (appConfig.redis.enable) {
         redisClient.destroy();

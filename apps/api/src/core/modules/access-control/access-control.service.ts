@@ -25,6 +25,8 @@ import type { AccessControlEntity } from './entities/access-control.entity.js';
 import type { ModuleEntity } from './entities/module.entity.js';
 import type { ModuleRouteEntity } from './entities/module-route.entity.js';
 import type { RoleEntity } from '../role/entities/index.js';
+import type ApiKeyService from '../api-key/api-key.service.js';
+import type { RoutePermission } from '../../route.js';
 
 export type AccessControlOptions = {
   adminRoleSlug: string;
@@ -35,6 +37,13 @@ export type AccessControlServiceDependencies = {
   entities: AccessControlModule['entities'];
 };
 
+export type ModulePermissions = {
+  canCreate: boolean;
+  canRead: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+};
+
 export default class AccessControlService extends BaseService<AccessControlEntity> {
   name = 'access-control';
   public modules: (ModuleEntity & { routes: ModuleRouteEntity[] })[] = [];
@@ -42,6 +51,17 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     role: RoleEntity;
     module: ModuleEntity;
   })[] = [];
+  private apiKeyEligibleModules = new Set<string>();
+
+  public isApiKeyEligibleModule(code: string): boolean {
+    return this.apiKeyEligibleModules.has(code);
+  }
+
+  public findModuleForUpdate(id: string, manager: EntityManager) {
+    return manager
+      .getRepository(this.dependencies.entities.ModuleEntity)
+      .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+  }
   private readonly pendingRefresh = new WeakMap<
     QueryRunner,
     { modules: boolean; accessControls: boolean }
@@ -55,6 +75,39 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     protected readonly dependencies: AccessControlServiceDependencies
   ) {
     super(repository);
+  }
+
+  public async getCurrentUserPermissions(
+    userId: string,
+    moduleId: string,
+    manager = this.manager
+  ): Promise<ModulePermissions> {
+    const rows = await manager
+      .getRepository(this.repository.target)
+      .createQueryBuilder('access')
+      .innerJoin('access.role', 'role')
+      .innerJoin('role.userRoles', 'roleUser')
+      .innerJoin('roleUser.user', 'user')
+      .innerJoin('access.module', 'module')
+      .where('user.id = :userId AND module.id = :moduleId', {
+        userId,
+        moduleId,
+      })
+      .andWhere('access.disabled = :disabled AND access.deletedAt IS NULL', {
+        disabled: false,
+      })
+      .andWhere('role.disabled = :disabled AND role.deletedAt IS NULL')
+      .andWhere('roleUser.disabled = :disabled AND roleUser.deletedAt IS NULL')
+      .andWhere('user.disabled = :disabled AND user.deletedAt IS NULL')
+      .andWhere('module.disabled = :disabled AND module.deletedAt IS NULL')
+      .getMany();
+
+    return {
+      canCreate: rows.some((row) => row.canCreate),
+      canRead: rows.some((row) => row.canRead),
+      canUpdate: rows.some((row) => row.canUpdate),
+      canDelete: rows.some((row) => row.canDelete),
+    };
   }
 
   async create(data: CreateAccessControl, manager?: EntityManager) {
@@ -316,6 +369,15 @@ export default class AccessControlService extends BaseService<AccessControlEntit
 
   seedModules(container: MainContainer, manager?: EntityManager) {
     manager = manager || this.manager;
+    this.apiKeyEligibleModules = new Set(
+      Object.values(container)
+        .filter((module) =>
+          module.router?.routes.some(
+            (route) => route.auth !== false && route.auth?.includes('api-key')
+          )
+        )
+        .map((module) => module.name)
+    );
 
     return manager.transaction(async (manager) => {
       const modules = Object.values(container);
@@ -415,13 +477,33 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           }
         }
         for (const route of registeredRoutes) {
-          if (!storedKeys.has(routeKey(route.method, route.path))) {
+          const storedRoute = storedRoutes.find(
+            (item) =>
+              routeKey(item.method, item.path) ===
+              routeKey(route.method, route.path)
+          );
+          const apiKeyAllowed =
+            route.auth !== false && (route.auth?.includes('api-key') ?? false);
+          const sessionAllowed =
+            route.auth !== false && (route.auth?.includes('session') ?? false);
+          if (storedRoute) {
+            if (
+              storedRoute.apiKeyAllowed !== apiKeyAllowed ||
+              storedRoute.sessionAllowed !== sessionAllowed
+            ) {
+              storedRoute.apiKeyAllowed = apiKeyAllowed;
+              storedRoute.sessionAllowed = sessionAllowed;
+              routesToSave.push(storedRoute);
+            }
+          } else if (!storedKeys.has(routeKey(route.method, route.path))) {
             routesToSave.push(
               moduleRouteRepository.create({
                 module: storedModule,
                 method: route.method.toUpperCase(),
                 path: route.path,
-                protected: route.protected ?? false,
+                protected: route.auth !== false,
+                apiKeyAllowed,
+                sessionAllowed,
                 documented: route.documented ?? true,
               })
             );
@@ -450,10 +532,15 @@ export default class AccessControlService extends BaseService<AccessControlEntit
   }
 
   middleware(
-    route: { moduleCode: string; routePath: string },
-    accessRole?: string
+    route: {
+      moduleCode: string;
+      routePath: string;
+      permission?: RoutePermission;
+    },
+    accessRole?: string,
+    apiKeyService?: ApiKeyService
   ) {
-    return (
+    return async (
       request: AuthenticatedRequest,
       response: Response<unknown, BearerAuthLocals>,
       next: NextFunction
@@ -467,6 +554,24 @@ export default class AccessControlService extends BaseService<AccessControlEntit
         }
 
         const roleSlugs = request.auth.roles;
+
+        if (request.auth.method === 'api-key') {
+          const permission =
+            route.permission ?? this.permissionForMethod(request.method);
+          const grant = await apiKeyService?.getKeyPermission(
+            request.auth.apiKeyId,
+            route.moduleCode
+          );
+          if (!permission || !grant || !grant[permission])
+            throw new ForbiddenError('Access denied');
+          const owner = await this.getCurrentUserPermissions(
+            request.auth.userId,
+            grant.moduleId
+          );
+          if (!owner[permission]) throw new ForbiddenError('Access denied');
+          next();
+          return;
+        }
 
         if (
           accessRole &&
@@ -493,7 +598,8 @@ export default class AccessControlService extends BaseService<AccessControlEntit
           return;
         }
 
-        const permission = this.permissionForMethod(request.method);
+        const permission =
+          route.permission ?? this.permissionForMethod(request.method);
 
         if (!permission || roleSlugs.length === 0) {
           next(
@@ -557,6 +663,18 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     moduleCode: string,
     routePath: string
   ): boolean {
+    if (moduleCode === 'api-key') {
+      return new Set([
+        'GET /',
+        'POST /',
+        'GET /:id',
+        'PATCH /:id',
+        'POST /:id/revoke',
+        'GET /available-modules',
+      ]).has(
+        `${method.toUpperCase() === 'HEAD' ? 'GET' : method.toUpperCase()} ${routePath}`
+      );
+    }
     if (moduleCode !== 'auth') return false;
 
     const routes = new Set([
