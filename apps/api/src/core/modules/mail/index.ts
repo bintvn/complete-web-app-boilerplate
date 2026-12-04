@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { MailEntity } from './entities/mail.entity.js';
+import { MailEntity } from './entities/index.js';
 import MailService from './mail.service.js';
 import BaseModule, { type BaseModuleOptions } from '../../base.module.js';
 

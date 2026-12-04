@@ -8,7 +8,8 @@ export const blockedIPBaseSchema = baseSchema
   .extend({
     ip: z.string(),
     type: z.enum(['ipv4', 'ipv6']),
-    reason: z.string().nullable(),
+    status: z.enum(['blocked', 'unblocked']),
+    reason: z.string().nullable().optional(),
   })
   .openapi('BlockedIPBase');
 export type BlockedIPBaseSchema = z.infer<typeof blockedIPBaseSchema>;

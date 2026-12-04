@@ -27,6 +27,13 @@ export class BlockedIPEntity extends BaseEntity {
   })
   type: string;
 
+  @Column({
+    name: 'status',
+    type: 'enum',
+    enum: BlockedIPStatus,
+  })
+  status: string;
+
   @Column({ type: 'text', nullable: true, default: null })
   reason: string | null;
 }
