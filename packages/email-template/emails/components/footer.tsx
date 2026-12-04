@@ -1,40 +1,40 @@
-import { Section, Text } from '@react-email/components';
+import { Link, Section, Text } from '@react-email/components';
+import * as React from 'react';
 
 export type FooterProps = {
   appName: string;
+  appNameLink?: string;
   additionalText?: React.ReactNode;
 };
 
-export function Footer({ appName, additionalText }: FooterProps) {
+export function Footer({
+  appName,
+  appNameLink = '#',
+  additionalText,
+}: FooterProps) {
   return (
-    <Section
-      style={{
-        textAlign: 'left',
-      }}
-    >
-      <Text
-        style={{
-          color: '#94a3b8',
-          fontSize: '12px',
-          lineHeight: '1.5',
-          margin: '0 0 6px',
-        }}
-      >
+    <Section className="text-left">
+      <Text className="m-0 mb-[6px] text-[12px] leading-[1.5] text-slate-400">
         {additionalText ?? (
           <>
-            Sent automatically by <strong>{appName} Security</strong>. Please do
-            not reply directly to this email.
+            Sent automatically by <strong>{appName}</strong>. Please do not
+            reply directly to this email.
           </>
         )}
       </Text>
-      <Text
-        style={{
-          color: '#cbd5e1',
-          fontSize: '12px',
-          margin: 0,
-        }}
-      >
-        © {new Date().getFullYear()} {appName}. All rights reserved.
+      <Text className="m-0 text-[12px] text-slate-300">
+        © {new Date().getFullYear()}{' '}
+        {appNameLink ? (
+          <Link
+            href={appNameLink}
+            className="font-bold text-slate-400 hover:underline"
+          >
+            {appName}
+          </Link>
+        ) : (
+          appName
+        )}
+        . All rights reserved.
       </Text>
     </Section>
   );
