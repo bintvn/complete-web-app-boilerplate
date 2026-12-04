@@ -362,7 +362,7 @@ export class AuthService extends CoreBaseService {
     if (
       !(await this.mailService.sendVerificationMail({
         ...delivery,
-        subject: 'Your sign-in code',
+        subject: `Your sign-in code: ${delivery.code}`,
         title: 'Confirm your sign-in',
         message: 'Enter this code to finish signing in.',
       }))
@@ -1145,7 +1145,13 @@ export class AuthService extends CoreBaseService {
 
         const target = this.emailVerificationTarget(user);
         const challenge = await this.verification.issue(target, manager);
-        return challenge ? { email: target.destination, ...challenge } : null;
+        return challenge
+          ? {
+              email: target.destination,
+              ...challenge,
+              subject: `Verification code: ${challenge.code}`,
+            }
+          : null;
       }
     );
 

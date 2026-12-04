@@ -24,35 +24,53 @@ export const VerificationCodeEmail = ({
   validationCode = '482910',
   appName = 'App',
   expiryMinutes = 10,
-  subject = 'Your verification code',
   title = 'Verify your email address',
   message = 'Enter the following code to continue.',
-}: VerificationCodeEmailProps) => (
-  <Html>
-    <Head />
-    <Preview>{subject}</Preview>
-    <Body style={main}>
-      <Container style={container}>
-        <Heading style={h1}>{title}</Heading>
-        <Text style={text}>
-          {message} This code will expire in {expiryMinutes} minutes.
-        </Text>
+}: VerificationCodeEmailProps) => {
+  const jsonLd = {
+    '@context': 'http://schema.org',
+    '@type': 'EmailMessage',
+    description: `Your ${appName} verification code is ${validationCode}`,
+    potentialAction: {
+      '@type': 'ConfirmAction',
+      name: 'Copy code',
+    },
+  };
 
-        <Section style={codeBox}>
-          <Text style={codeText}>{validationCode}</Text>
-        </Section>
+  return (
+    <Html>
+      <Head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </Head>
+      <Preview>
+        {`Your ${appName} verification code is ${validationCode}. Valid for ${expiryMinutes} minutes.`}
+      </Preview>
+      <Body style={main}>
+        <Container style={container}>
+          <Heading style={h1}>{title}</Heading>
+          <Text style={text}>
+            {message} This code will expire in {expiryMinutes} minutes.
+          </Text>
 
-        <Text style={subtext}>
-          If you didn&apos;t request this code, you can safely ignore this
-          email. Never share this code with anyone.
-        </Text>
+          <Section style={codeBox}>
+            <Text style={codeText}>{validationCode}</Text>
+          </Section>
 
-        <Hr style={hr} />
-        <Text style={footer}>{appName} Security Team</Text>
-      </Container>
-    </Body>
-  </Html>
-);
+          <Text style={subtext}>
+            If you didn&apos;t request this code, you can safely ignore this
+            email. Never share this code with anyone.
+          </Text>
+
+          <Hr style={hr} />
+          <Text style={footer}>{appName} Security Team</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+};
 
 export default VerificationCodeEmail;
 

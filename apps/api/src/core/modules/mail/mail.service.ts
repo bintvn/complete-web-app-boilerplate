@@ -117,15 +117,19 @@ export default class MailService extends BaseService<MailEntity> {
 
     let sent = false;
 
-    const text = `${message} Code: ${code}. It expires in ${String(expiresInMinutes)} minutes.`;
-    const html = await renderEmail(VerificationCodeEmail, {
+    const mailProps = {
       appName,
       validationCode: code,
       expiryMinutes: expiresInMinutes,
       subject,
       title,
       message,
-    });
+    };
+
+    const [html, text] = await Promise.all([
+      renderEmail(VerificationCodeEmail, mailProps),
+      renderEmail(VerificationCodeEmail, mailProps, { plainText: true }),
+    ]);
 
     try {
       const result = await this.transporter.sendMail({

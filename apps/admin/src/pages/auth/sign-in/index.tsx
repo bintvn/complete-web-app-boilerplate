@@ -204,8 +204,10 @@ export default function SignInPage() {
                 </>
               )}
               {challenge && (
-                <div className="grid gap-3">
-                  <Label htmlFor="login-code">Email code</Label>
+                <div className="flex flex-col items-center gap-3">
+                  <Label htmlFor="login-code" className="text-center">
+                    Email code
+                  </Label>
                   <InputOTPWithSeparator
                     id="login-code"
                     value={code}
