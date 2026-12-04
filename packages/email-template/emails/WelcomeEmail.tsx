@@ -10,9 +10,12 @@ import {
   Preview,
   Row,
   Section,
+  Tailwind,
   Text,
 } from '@react-email/components';
 import * as React from 'react';
+import { Footer } from './components/footer.js';
+import { Header } from './components/header.js';
 
 interface WelcomeEmailProps {
   userName: string;
@@ -20,284 +23,111 @@ interface WelcomeEmailProps {
   loginUrl?: string;
 }
 
-export const WelcomeEmail = ({
+export function WelcomeEmail({
   appName = 'App',
-  userName,
+  userName = 'Alex Rivera',
   loginUrl,
-}: WelcomeEmailProps) => (
-  <Html lang="en">
-    <Head />
-    <Preview>
-      Welcome to {appName}, {userName} — your account is ready.
-    </Preview>
-    <Body style={main}>
-      <Container style={container}>
-        {/* Brand Header */}
-        <Section style={headerSection}>
-          <div style={brandBadge}>
-            <Text style={brandInitial}>{appName.charAt(0).toUpperCase()}</Text>
-          </div>
-          <Text style={brandName}>{appName}</Text>
-        </Section>
+}: WelcomeEmailProps) {
+  return (
+    <Html lang="en">
+      <Tailwind>
+        <Head />
+        <Preview>
+          Welcome to {appName}, {userName} — your account is ready.
+        </Preview>
+        <Body className="bg-slate-50 px-[16px] py-[48px] font-sans antialiased">
+          <Container className="mx-auto max-w-[520px] rounded-[12px] border border-solid border-slate-200 bg-white px-[36px] py-[40px] shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <Header
+              appName={appName}
+              logoUrl="https://office.relo.ai.id/assets/logo.png"
+            />
 
-        {/* Main Greeting */}
-        <Heading style={heading}>Welcome to {appName}!</Heading>
-        <Text style={paragraph}>
-          Hi <strong>{userName}</strong>, we’re glad to have you on board. Your
-          account has been created and is ready whenever you are.
-        </Text>
+            {/* Main Greeting */}
+            <Heading className="m-0 mb-[12px] text-[24px] font-bold leading-[1.3] tracking-[-0.02em] text-slate-900">
+              Welcome to {appName}!
+            </Heading>
+            <Text className="m-0 mb-[24px] text-[15px] leading-[1.6] text-slate-600">
+              Hi <strong>{userName}</strong>, we’re glad to have you on board.
+              Your account has been created and is ready whenever you are.
+            </Text>
 
-        {/* Quick-Start Card */}
-        <Section style={startCard}>
-          <Text style={startCardTitle}>Getting started</Text>
-
-          <Row style={stepRow}>
-            <Column style={stepNumberCol}>
-              <div style={stepBadge}>
-                <Text style={stepNumber}>1</Text>
-              </div>
-            </Column>
-            <Column style={stepContentCol}>
-              <Text style={stepTitle}>Complete your profile</Text>
-              <Text style={stepDesc}>
-                Personalize your workspace preferences and account details.
+            {/* Quick-Start Card */}
+            <Section className="mb-[24px] rounded-[10px] border border-solid border-slate-200 bg-slate-50 px-[20px] pb-[22px] pt-[20px]">
+              <Text className="m-0 mb-[14px] text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
+                Getting started
               </Text>
-            </Column>
-          </Row>
 
-          <Hr style={innerHr} />
+              <Row className="py-[6px]">
+                <Column className="w-[34px] align-top">
+                  <div className="mt-[2px] h-[22px] w-[22px] rounded-full bg-slate-200 text-center leading-[22px]">
+                    <Text className="m-0 text-[12px] font-bold leading-[22px] text-slate-900">
+                      1
+                    </Text>
+                  </div>
+                </Column>
+                <Column className="align-top">
+                  <Text className="m-0 mb-[2px] text-[14px] font-semibold leading-[1.4] text-slate-900">
+                    Complete your profile
+                  </Text>
+                  <Text className="m-0 text-[13px] leading-[1.5] text-slate-500">
+                    Personalize your workspace preferences and account details.
+                  </Text>
+                </Column>
+              </Row>
 
-          <Row style={stepRow}>
-            <Column style={stepNumberCol}>
-              <div style={stepBadge}>
-                <Text style={stepNumber}>2</Text>
-              </div>
-            </Column>
-            <Column style={stepContentCol}>
-              <Text style={stepTitle}>Explore your dashboard</Text>
-              <Text style={stepDesc}>
-                Sign in to discover all the tools available for your account.
-              </Text>
-            </Column>
-          </Row>
+              <Hr className="my-[10px] border-t-0 border-slate-200" />
 
-          {loginUrl && (
-            <Section style={ctaWrapper}>
-              <Button href={loginUrl} style={primaryButton}>
-                Go to {appName} →
-              </Button>
+              <Row className="py-[6px]">
+                <Column className="w-[34px] align-top">
+                  <div className="mt-[2px] h-[22px] w-[22px] rounded-full bg-slate-200 text-center leading-[22px]">
+                    <Text className="m-0 text-[12px] font-bold leading-[22px] text-slate-900">
+                      2
+                    </Text>
+                  </div>
+                </Column>
+                <Column className="align-top">
+                  <Text className="m-0 mb-[2px] text-[14px] font-semibold leading-[1.4] text-slate-900">
+                    Explore your dashboard
+                  </Text>
+                  <Text className="m-0 text-[13px] leading-[1.5] text-slate-500">
+                    Sign in to discover all the tools available for your
+                    account.
+                  </Text>
+                </Column>
+              </Row>
+
+              {loginUrl && (
+                <Section className="mt-[18px]">
+                  <Button
+                    href={loginUrl}
+                    className="inline-block rounded-[6px] bg-slate-900 px-[20px] py-[11px] text-[14px] font-semibold text-white no-underline"
+                  >
+                    Go to {appName} →
+                  </Button>
+                </Section>
+              )}
             </Section>
-          )}
-        </Section>
 
-        <Text style={helpText}>
-          Have questions or need a hand getting set up? Just reply to this
-          email—our team is always happy to help.
-        </Text>
+            <Text className="m-0 text-[14px] leading-[1.6] text-slate-500">
+              Have questions or need a hand getting set up? Just reply to this
+              email—our team is always happy to help.
+            </Text>
 
-        <Hr style={hr} />
+            <Hr className="mb-[20px] mt-[32px] border-slate-200" />
 
-        {/* Footer */}
-        <Section style={footerSection}>
-          <Text style={footerText}>
-            Warm regards, <strong>The {appName} Team</strong>
-          </Text>
-          <Text style={footerCopyright}>
-            © {new Date().getFullYear()} {appName}. All rights reserved.
-          </Text>
-        </Section>
-      </Container>
-    </Body>
-  </Html>
-);
-
-WelcomeEmail.PreviewProps = {
-  appName: 'App',
-  userName: 'Alex Rivera',
-  loginUrl: 'https://example.com/login',
-} satisfies WelcomeEmailProps;
+            <Footer
+              appName={appName}
+              additionalText={
+                <>
+                  Warm regards, <strong>The {appName} Team</strong>
+                </>
+              }
+            />
+          </Container>
+        </Body>
+      </Tailwind>
+    </Html>
+  );
+}
 
 export default WelcomeEmail;
-
-// --- Styles ---
-
-const main: React.CSSProperties = {
-  backgroundColor: '#f8fafc',
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-  padding: '48px 16px',
-  WebkitFontSmoothing: 'antialiased',
-};
-
-const container: React.CSSProperties = {
-  backgroundColor: '#ffffff',
-  border: '1px solid #e2e8f0',
-  borderRadius: '12px',
-  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
-  margin: '0 auto',
-  maxWidth: '520px',
-  padding: '40px 36px',
-};
-
-const headerSection: React.CSSProperties = {
-  marginBottom: '28px',
-};
-
-const brandBadge: React.CSSProperties = {
-  backgroundColor: '#0f172a',
-  borderRadius: '8px',
-  display: 'inline-block',
-  height: '32px',
-  lineHeight: '32px',
-  marginRight: '10px',
-  textAlign: 'center',
-  verticalAlign: 'middle',
-  width: '32px',
-};
-
-const brandInitial: React.CSSProperties = {
-  color: '#ffffff',
-  fontSize: '15px',
-  fontWeight: 700,
-  lineHeight: '32px',
-  margin: 0,
-};
-
-const brandName: React.CSSProperties = {
-  color: '#0f172a',
-  display: 'inline-block',
-  fontSize: '16px',
-  fontWeight: 600,
-  letterSpacing: '-0.01em',
-  margin: 0,
-  verticalAlign: 'middle',
-};
-
-const heading: React.CSSProperties = {
-  color: '#0f172a',
-  fontSize: '24px',
-  fontWeight: 700,
-  letterSpacing: '-0.02em',
-  lineHeight: '1.3',
-  margin: '0 0 12px',
-};
-
-const paragraph: React.CSSProperties = {
-  color: '#475569',
-  fontSize: '15px',
-  lineHeight: '1.6',
-  margin: '0 0 24px',
-};
-
-const startCard: React.CSSProperties = {
-  backgroundColor: '#f8fafc',
-  border: '1px solid #e2e8f0',
-  borderRadius: '10px',
-  marginBottom: '24px',
-  padding: '20px 20px 22px',
-};
-
-const startCardTitle: React.CSSProperties = {
-  color: '#64748b',
-  fontSize: '11px',
-  fontWeight: 600,
-  letterSpacing: '0.08em',
-  margin: '0 0 14px',
-  textTransform: 'uppercase',
-};
-
-const stepRow: React.CSSProperties = {
-  padding: '6px 0',
-};
-
-const stepNumberCol: React.CSSProperties = {
-  verticalAlign: 'top',
-  width: '34px',
-};
-
-const stepBadge: React.CSSProperties = {
-  backgroundColor: '#e2e8f0',
-  borderRadius: '999px',
-  height: '22px',
-  lineHeight: '22px',
-  marginTop: '2px',
-  textAlign: 'center',
-  width: '22px',
-};
-
-const stepNumber: React.CSSProperties = {
-  color: '#0f172a',
-  fontSize: '12px',
-  fontWeight: 700,
-  lineHeight: '22px',
-  margin: 0,
-};
-
-const stepContentCol: React.CSSProperties = {
-  verticalAlign: 'top',
-};
-
-const stepTitle: React.CSSProperties = {
-  color: '#0f172a',
-  fontSize: '14px',
-  fontWeight: 600,
-  lineHeight: '1.4',
-  margin: '0 0 2px',
-};
-
-const stepDesc: React.CSSProperties = {
-  color: '#64748b',
-  fontSize: '13px',
-  lineHeight: '1.5',
-  margin: 0,
-};
-
-const innerHr: React.CSSProperties = {
-  borderColor: '#e2e8f0',
-  borderTop: 'none',
-  margin: '10px 0',
-};
-
-const ctaWrapper: React.CSSProperties = {
-  marginTop: '18px',
-};
-
-const primaryButton: React.CSSProperties = {
-  backgroundColor: '#0f172a',
-  borderRadius: '6px',
-  color: '#ffffff',
-  display: 'inline-block',
-  fontSize: '14px',
-  fontWeight: 600,
-  padding: '11px 20px',
-  textDecoration: 'none',
-};
-
-const helpText: React.CSSProperties = {
-  color: '#64748b',
-  fontSize: '14px',
-  lineHeight: '1.6',
-  margin: 0,
-};
-
-const hr: React.CSSProperties = {
-  borderColor: '#e2e8f0',
-  margin: '32px 0 20px',
-};
-
-const footerSection: React.CSSProperties = {
-  textAlign: 'left',
-};
-
-const footerText: React.CSSProperties = {
-  color: '#94a3b8',
-  fontSize: '12px',
-  lineHeight: '1.5',
-  margin: '0 0 6px',
-};
-
-const footerCopyright: React.CSSProperties = {
-  color: '#cbd5e1',
-  fontSize: '12px',
-  margin: 0,
-};
