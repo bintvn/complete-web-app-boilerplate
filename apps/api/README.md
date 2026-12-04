@@ -10,10 +10,20 @@ Browser origins are allowed only through the `allowed_origin` database table. Be
 
 Allowed origins and blocked IPs are cached in each API process. Security API changes refresh the cache in that process. Changes made directly in the database or by another process require a restart or an explicit `securityModule.service.refreshCaches()` call in each affected process. If a cache refresh fails, security checks using that cache return 503 until it is reloaded successfully.
 
-For an existing database, add the optional blocked-IP reason before deploying this version:
+Only blocked-IP records with `status = 'blocked'` and `disabled = false` block requests. Creating a record requires an explicit status; changing its status through the security API refreshes the current process's cache.
+
+For an existing database without the status column, add it as nullable, preserve existing blocking rules, and then make it required without a default before deploying this version:
 
 ```sql
-ALTER TABLE blocked_ip ADD COLUMN reason TEXT NULL DEFAULT NULL;
+ALTER TABLE core__blocked_ip ADD COLUMN status ENUM('blocked', 'unblocked') NULL;
+UPDATE core__blocked_ip SET status = 'blocked' WHERE status IS NULL;
+ALTER TABLE core__blocked_ip MODIFY COLUMN status ENUM('blocked', 'unblocked') NOT NULL;
+```
+
+If the optional blocked-IP reason column is also absent, add it:
+
+```sql
+ALTER TABLE core__blocked_ip ADD COLUMN reason TEXT NULL DEFAULT NULL;
 ```
 
 Refresh tokens rotate on every refresh. Clients must serialize refresh requests for a session and use the latest cookie after acquiring their lock. Reusing a rotated token revokes the session; a lost refresh response can require signing in again.

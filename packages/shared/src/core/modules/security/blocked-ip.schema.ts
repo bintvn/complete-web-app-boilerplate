@@ -20,6 +20,7 @@ export type BlockedIPSchema = z.infer<typeof blockedIPSchema>;
 export const createBlockedIPSchema = z.strictObject({
   ip: z.string().trim().min(1).max(255),
   type: z.enum(['ipv4', 'ipv6']),
+  status: z.enum(['blocked', 'unblocked']),
   reason: z.string().nullable().optional(),
 });
 export const updateBlockedIPSchema = createBlockedIPSchema.partial();

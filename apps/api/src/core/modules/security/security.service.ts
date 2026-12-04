@@ -6,6 +6,7 @@ import type {
   UpdateBlockedIPInput,
 } from '@complete-web-app-boilerplate/shared/core/modules/security';
 import type { BlockedIPEntity, AllowedOriginEntity } from './entities/index.js';
+import { BlockedIPStatus } from './entities/index.js';
 import { BaseService } from '../../base.service.js';
 import { AppError, NotFoundError } from '../../errors.js';
 
@@ -109,7 +110,7 @@ export default class SecurityService extends BaseService<AllowedOriginEntity> {
   private async loadBlockedIPs(): Promise<void> {
     this.blockedIPs = undefined;
     const records = await this.blockedIPRepository.find({
-      where: { disabled: false },
+      where: { disabled: false, status: BlockedIPStatus.BLOCKED },
     });
     this.blockedIPs = new Set(records.map((record) => record.ip));
   }
