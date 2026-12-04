@@ -11,6 +11,7 @@ import {
   renderEmail,
   LoginNotificationEmail,
   EmailChangedNotificationEmail,
+  PasswordChangedNotificationEmail,
   VerificationCodeEmail,
   WelcomeEmail,
 } from '@complete-web-app-boilerplate/email-template';
@@ -280,6 +281,49 @@ export default class MailService extends BaseService<MailEntity> {
       });
     } catch {
       console.error('Could not record email change notification delivery');
+    }
+    return sent;
+  }
+
+  public async sendPasswordChangedNotification(params: {
+    email: string;
+    changedAt: Date;
+  }): Promise<boolean> {
+    if (!this.isSMTPConfigured()) return false;
+    const subject = 'Your account password was changed';
+    const props = { appName: this.appName, changedAt: params.changedAt };
+    const [html, text] = await Promise.all([
+      renderEmail(PasswordChangedNotificationEmail, props),
+      renderEmail(PasswordChangedNotificationEmail, props, { plainText: true }),
+    ]);
+    let sent = false;
+    try {
+      const result = await this.transporter.sendMail({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+      });
+      sent = result.accepted.length > 0;
+      if (!sent) console.warn('Password change notification delivery failed');
+    } catch {
+      console.warn('Password change notification delivery failed');
+    }
+    try {
+      const now = new Date();
+      await this.create({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+        status: sent ? MailStatus.SENT : MailStatus.FAILED,
+        sentAt: sent ? now : null,
+        failedAt: sent ? null : now,
+      });
+    } catch {
+      console.error('Could not record password change notification delivery');
     }
     return sent;
   }

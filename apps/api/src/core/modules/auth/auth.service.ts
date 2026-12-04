@@ -748,60 +748,68 @@ export class AuthService extends CoreBaseService {
       currentSessionId: SessionEntity['id'];
     } & ChangePasswordInput
   ): Promise<void> {
-    await this.userService.repository.manager.transaction(async (manager) => {
-      const users = manager.getRepository(this.userService.repository.target);
-      const sessions = manager.getRepository(this.sessionRepository.target);
-      const user = await users.findOne({
-        where: { id: input.userId },
-        lock: { mode: 'pessimistic_write' },
-      });
+    const notification = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const users = manager.getRepository(this.userService.repository.target);
+        const sessions = manager.getRepository(this.sessionRepository.target);
+        const user = await users.findOne({
+          where: { id: input.userId },
+          lock: { mode: 'pessimistic_write' },
+        });
 
-      if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
+        if (!user) throw new AuthError('User not found', 404, 'USER_NOT_FOUND');
 
-      const session = await sessions.findOne({
-        where: { id: input.currentSessionId, user: { id: input.userId } },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (
-        !session ||
-        session.disabled ||
-        session.revokedAt ||
-        session.expiresAt.getTime() <= Date.now()
-      )
-        throw new AuthError(
-          'Session has been ended or revoked',
-          401,
-          'SESSION_REVOKED'
-        );
+        const session = await sessions.findOne({
+          where: { id: input.currentSessionId, user: { id: input.userId } },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (
+          !session ||
+          session.disabled ||
+          session.revokedAt ||
+          session.expiresAt.getTime() <= Date.now()
+        )
+          throw new AuthError(
+            'Session has been ended or revoked',
+            401,
+            'SESSION_REVOKED'
+          );
 
-      if (user.passwordHash) {
-        const isOldPasswordValid = await this.password.verify(
-          user.passwordHash,
-          input.oldPassword
-        );
+        if (user.passwordHash) {
+          const isOldPasswordValid = await this.password.verify(
+            user.passwordHash,
+            input.oldPassword
+          );
 
-        if (!isOldPasswordValid)
+          if (!isOldPasswordValid)
+            throw new AuthError(
+              'Invalid old password',
+              403,
+              'INVALID_CREDENTIALS'
+            );
+        } else
           throw new AuthError(
             'Invalid old password',
             403,
             'INVALID_CREDENTIALS'
           );
-      } else
-        throw new AuthError('Invalid old password', 403, 'INVALID_CREDENTIALS');
 
-      user.passwordHash = await this.password.hash(input.newPassword);
-      await users.save(user);
+        user.passwordHash = await this.password.hash(input.newPassword);
+        await users.save(user);
 
-      if (input.revokeOtherSessions !== false)
-        await sessions.update(
-          {
-            user: { id: input.userId },
-            id: Not(input.currentSessionId),
-            revokedAt: IsNull(),
-          },
-          { revokedAt: new Date() }
-        );
-    });
+        if (input.revokeOtherSessions !== false)
+          await sessions.update(
+            {
+              user: { id: input.userId },
+              id: Not(input.currentSessionId),
+              revokedAt: IsNull(),
+            },
+            { revokedAt: new Date() }
+          );
+        return { email: user.email, changedAt: new Date() };
+      }
+    );
+    await this.notifyPasswordChanged(notification);
   }
 
   /** Requests verification of a new email while keeping the current email active. */
@@ -1016,7 +1024,7 @@ export class AuthService extends CoreBaseService {
             { revokedAt: new Date() }
           );
 
-        return true;
+        return { email: user.email, changedAt: new Date() };
       }
     );
     if (!completed)
@@ -1025,6 +1033,18 @@ export class AuthService extends CoreBaseService {
         400,
         'TOKEN_INVALID'
       );
+    await this.notifyPasswordChanged(completed);
+  }
+
+  private async notifyPasswordChanged(notification: {
+    email: string;
+    changedAt: Date;
+  }): Promise<void> {
+    try {
+      await this.mailService.sendPasswordChangedNotification(notification);
+    } catch {
+      console.warn('Password change notification delivery failed');
+    }
   }
 
   public middleware = async (
