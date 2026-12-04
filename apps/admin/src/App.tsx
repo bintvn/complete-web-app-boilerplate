@@ -14,7 +14,10 @@ function App() {
 
   return (
     <LoadingProvider>
-      <ThemeProvider defaultTheme="dark" storageKey="livingkostpro-admin-theme">
+      <ThemeProvider
+        defaultTheme="dark"
+        storageKey={import.meta.env.VITE_THEME_LOCALSTORAGE_KEY}
+      >
         <SidebarConfigProvider>
           <DialogProvider>
             <AuthProvider>
