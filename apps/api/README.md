@@ -2,9 +2,9 @@
 
 ## API keys
 
-API keys are intended for server integrations. An administrator registers an eligible module using `POST /api-key/modules` with `{ "moduleId": "<module-uuid>" }`; `GET /api-key/modules` lists registrations and `DELETE /api-key/modules/<id>` disables a registration. Only modules with a route explicitly configured to accept API keys can be registered. No modules are registered automatically.
+API keys are intended for server integrations. An administrator registers an eligible module using `POST /api/modules` with `{ "moduleId": "<module-uuid>" }`; `GET /api/modules` lists registrations and `DELETE /api/modules/<id>` disables a registration. Only modules with a route explicitly configured to accept API keys can be registered. No modules are registered automatically.
 
-With a session bearer token, call `GET /api-key/available-modules` to see registered modules and the current user's permission limits. Create a key with `POST /api-key`:
+With a session bearer token, call `GET /api/available-modules` to see registered modules and the current user's permission limits. Create a key with `POST /api`:
 
 ```json
 {
@@ -12,7 +12,7 @@ With a session bearer token, call `GET /api-key/available-modules` to see regist
   "expiresAt": null,
   "permissions": [
     {
-      "apiKeyModuleId": "<registration-uuid>",
+      "apiModuleId": "<registration-uuid>",
       "canCreate": false,
       "canRead": true,
       "canUpdate": false,
@@ -22,7 +22,7 @@ With a session bearer token, call `GET /api-key/available-modules` to see regist
 }
 ```
 
-The response contains the complete secret only once and is marked `Cache-Control: no-store`. Store it securely. Use `X-API-Key: sk_<keyId>_<secret>` on a route that accepts API keys. List and inspect your keys with `GET /api-key` and `GET /api-key/<id>`, update with `PATCH /api-key/<id>`, and permanently revoke with `POST /api-key/<id>/revoke`. Logout does not revoke keys. Revoked or expired keys and keys belonging to disabled or deleted users are rejected.
+The response contains the complete secret only once and is marked `Cache-Control: no-store`. Store it securely. Use `X-API-Key: sk_<keyId>_<secret>` on a route that accepts API keys. List and inspect your keys with `GET /api` and `GET /api/<id>`, update with `PATCH /api/<id>`, and permanently revoke with `POST /api/<id>/revoke`. Logout does not revoke keys. Revoked or expired keys and keys belonging to disabled or deleted users are rejected.
 
 Effective access requires an eligible route, an active registry entry, the owner's current module permission, and the key's permission; business data checks still apply. To enable a business route, declare `auth: ['session', 'api-key']` on that route. CRUD permissions follow HTTP methods; set `permission` explicitly for custom actions whose required permission differs. Existing `protected: true` routes remain session-only. Management routes always require a session.
 

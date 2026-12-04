@@ -9,9 +9,9 @@ import {
 import { BaseEntity } from '../../../base.entity.js';
 import { UserEntity } from '../../user/entities/user.entity.js';
 
-@Entity('core__api_key')
-@Index('UQ_core__api_key_key_id', ['keyId'], { unique: true })
-export class ApiKeyEntity extends BaseEntity {
+@Entity('core__api')
+@Index('UQ_core__api_key_id', ['keyId'], { unique: true })
+export class APIEntity extends BaseEntity {
   @Column({ name: 'name', type: 'varchar', length: 100 })
   name: string;
 
@@ -53,7 +53,7 @@ export class ApiKeyEntity extends BaseEntity {
   @JoinColumn({
     name: 'user_id',
     referencedColumnName: 'id',
-    foreignKeyConstraintName: 'FK_api_key_user_id',
+    foreignKeyConstraintName: 'FK_api_user_id',
   })
   user: Relation<UserEntity>;
 }

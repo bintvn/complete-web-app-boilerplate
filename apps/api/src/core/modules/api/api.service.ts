@@ -9,14 +9,14 @@ import {
   ValidationError,
 } from '../../errors.js';
 import {
-  ApiKeyEntity,
-  ApiKeyModuleEntity,
-  ApiKeyPermissionEntity,
+  APIEntity,
+  APIModuleEntity,
+  APIPermissionEntity,
 } from './entities/index.js';
 import type AccessControlService from '../access-control/access-control.service.js';
 
 type PermissionInput = {
-  apiKeyModuleId: string;
+  apiModuleId: string;
   canCreate: boolean;
   canRead: boolean;
   canUpdate: boolean;
@@ -42,11 +42,11 @@ export type ApiKeyIdentity = {
   roles: string[];
 };
 
-export default class ApiKeyService extends CoreBaseService {
-  public readonly name = 'api-key';
+export default class APIService extends CoreBaseService {
+  public readonly name = 'api';
 
   constructor(
-    private readonly repository: Repository<ApiKeyEntity>,
+    private readonly repository: Repository<APIEntity>,
     private readonly accessControl?: AccessControlService
   ) {
     super();
@@ -97,23 +97,23 @@ export default class ApiKeyService extends CoreBaseService {
 
   private async setPermissions(
     manager: EntityManager,
-    key: ApiKeyEntity,
+    key: APIEntity,
     userId: string,
     permissions: PermissionInput[]
   ) {
     if (!this.accessControl) throw new Error('Access control is unavailable');
     if (
-      new Set(permissions.map((item) => item.apiKeyModuleId)).size !==
+      new Set(permissions.map((item) => item.apiModuleId)).size !==
       permissions.length
     )
       throw new ValidationError('Duplicate API key module');
-    const moduleRepository = manager.getRepository(ApiKeyModuleEntity);
-    const permissionRepository = manager.getRepository(ApiKeyPermissionEntity);
-    const entries: ApiKeyPermissionEntity[] = [];
+    const moduleRepository = manager.getRepository(APIModuleEntity);
+    const permissionRepository = manager.getRepository(APIPermissionEntity);
+    const entries: APIPermissionEntity[] = [];
     for (const permission of permissions) {
       const registration = await moduleRepository.findOne({
         where: {
-          id: permission.apiKeyModuleId,
+          id: permission.apiModuleId,
           disabled: false,
           deletedAt: IsNull(),
         },
@@ -135,7 +135,7 @@ export default class ApiKeyService extends CoreBaseService {
       entries.push(
         permissionRepository.create({
           apiKey: key,
-          apiKeyModule: registration,
+          apiModule: registration,
           canCreate: permission.canCreate,
           canRead: permission.canRead,
           canUpdate: permission.canUpdate,
@@ -151,7 +151,7 @@ export default class ApiKeyService extends CoreBaseService {
     const expiresAt = this.expiry(data.expiresAt);
     const credential = this.createCredential();
     const id = await this.repository.manager.transaction(async (manager) => {
-      const keys = manager.getRepository(ApiKeyEntity);
+      const keys = manager.getRepository(APIEntity);
       const key = await keys.save(
         keys.create({
           user: { id: userId },
@@ -173,10 +173,10 @@ export default class ApiKeyService extends CoreBaseService {
     });
     if (!key) throw new NotFoundError('API key not found');
     const permissions = await this.repository.manager
-      .getRepository(ApiKeyPermissionEntity)
+      .getRepository(APIPermissionEntity)
       .find({
         where: { apiKey: { id }, deletedAt: IsNull() },
-        relations: { apiKeyModule: true },
+        relations: { apiModule: true },
       });
     return {
       id: key.id,
@@ -190,7 +190,7 @@ export default class ApiKeyService extends CoreBaseService {
       lastUsedAt: key.lastUsedAt,
       permissions: permissions.map((item) => ({
         id: item.id,
-        apiKeyModuleId: item.apiKeyModule.id,
+        apiModuleId: item.apiModule.id,
         canCreate: item.canCreate,
         canRead: item.canRead,
         canUpdate: item.canUpdate,
@@ -210,7 +210,7 @@ export default class ApiKeyService extends CoreBaseService {
   public async availableModules(userId: string) {
     if (!this.accessControl) throw new Error('Access control is unavailable');
     const registrations = await this.repository.manager
-      .getRepository(ApiKeyModuleEntity)
+      .getRepository(APIModuleEntity)
       .find({
         where: { disabled: false, deletedAt: IsNull() },
         relations: { module: true },
@@ -226,7 +226,7 @@ export default class ApiKeyService extends CoreBaseService {
       if (!permissionNames.some((name) => permissions[name])) continue;
       results.push({
         id: registration.id,
-        apiKeyModuleId: registration.id,
+        apiModuleId: registration.id,
         moduleId: module.id,
         name: module.name,
         code: module.code,
@@ -241,7 +241,7 @@ export default class ApiKeyService extends CoreBaseService {
 
   public async listModules() {
     const registrations = await this.repository.manager
-      .getRepository(ApiKeyModuleEntity)
+      .getRepository(APIModuleEntity)
       .find({ where: { deletedAt: IsNull() }, relations: { module: true } });
     return registrations.map((entry) => ({
       id: entry.id,
@@ -256,23 +256,23 @@ export default class ApiKeyService extends CoreBaseService {
 
   public async getKeyPermission(apiKeyId: string, moduleCode: string) {
     const entry = await this.repository.manager
-      .getRepository(ApiKeyPermissionEntity)
+      .getRepository(APIPermissionEntity)
       .findOne({
         where: {
           apiKey: { id: apiKeyId },
           disabled: false,
           deletedAt: IsNull(),
-          apiKeyModule: {
+          apiModule: {
             disabled: false,
             deletedAt: IsNull(),
             module: { code: moduleCode, disabled: false, deletedAt: IsNull() },
           },
         },
-        relations: { apiKeyModule: { module: true } },
+        relations: { apiModule: { module: true } },
       });
     return entry
       ? {
-          moduleId: entry.apiKeyModule.module.id,
+          moduleId: entry.apiModule.module.id,
           canCreate: entry.canCreate,
           canRead: entry.canRead,
           canUpdate: entry.canUpdate,
@@ -294,7 +294,7 @@ export default class ApiKeyService extends CoreBaseService {
         !accessControl.isApiKeyEligibleModule(module.code)
       )
         throw new ValidationError('Module is unavailable for API keys');
-      const registrations = manager.getRepository(ApiKeyModuleEntity);
+      const registrations = manager.getRepository(APIModuleEntity);
       const existing = await registrations.findOne({
         where: { module: { id: moduleId } },
         relations: { module: true },
@@ -315,7 +315,7 @@ export default class ApiKeyService extends CoreBaseService {
 
   public async unregisterModule(id: string) {
     await this.repository.manager
-      .getRepository(ApiKeyModuleEntity)
+      .getRepository(APIModuleEntity)
       .update({ id, deletedAt: IsNull() }, { deletedAt: new Date() });
   }
 
@@ -323,7 +323,7 @@ export default class ApiKeyService extends CoreBaseService {
     const expiresAt =
       data.expiresAt === undefined ? undefined : this.expiry(data.expiresAt);
     await this.repository.manager.transaction(async (manager) => {
-      const keys = manager.getRepository(ApiKeyEntity);
+      const keys = manager.getRepository(APIEntity);
       const key = await keys.findOne({
         where: { id, user: { id: userId }, deletedAt: IsNull() },
         lock: { mode: 'pessimistic_write' },
@@ -342,7 +342,7 @@ export default class ApiKeyService extends CoreBaseService {
 
   public async revoke(userId: string, id: string) {
     await this.repository.manager.transaction(async (manager) => {
-      const keys = manager.getRepository(ApiKeyEntity);
+      const keys = manager.getRepository(APIEntity);
       const key = await keys.findOne({
         where: { id, user: { id: userId }, deletedAt: IsNull() },
         lock: { mode: 'pessimistic_write' },

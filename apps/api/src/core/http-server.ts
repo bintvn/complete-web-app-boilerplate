@@ -40,7 +40,7 @@ import {
 import type AuthModule from './modules/auth/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
 import type SecurityModule from './modules/security/index.js';
-import type ApiKeyModule from './modules/api-key/index.js';
+import type APIModule from './modules/api/index.js';
 import type BaseModule from './base.module.js';
 import type { OpenAPIObjectConfigV31 } from '@asteasolutions/zod-to-openapi/dist/v3.1/openapi-generator.js';
 import cookieParser from 'cookie-parser';
@@ -75,7 +75,7 @@ export interface HTTPServerOptions {
   authModule?: AuthModule;
   accessControlModule?: AccessControlModule;
   securityModule?: SecurityModule;
-  apiKeyModule?: ApiKeyModule;
+  apiModule?: APIModule;
 }
 
 export default class HTTPServer {
@@ -344,7 +344,7 @@ export default class HTTPServer {
             permission: route.permission,
           },
           undefined,
-          this.options.apiKeyModule?.service
+          this.options.apiModule?.service
         );
         const resolveProtection: RequestHandler = (request, response, next) => {
           const storedProtected =
@@ -399,14 +399,14 @@ export default class HTTPServer {
             if (
               route.auth === false ||
               !route.auth?.includes('api-key') ||
-              !this.options.apiKeyModule ||
+              !this.options.apiModule ||
               !accessMiddleware
             ) {
               next(new UnauthorizedError('Invalid API key', 'API_KEY_INVALID'));
               return;
             }
-            const apiKeyModule = this.options.apiKeyModule;
-            const ipRetry = apiKeyModule.ipLimiter.consume(
+            const apiModule = this.options.apiModule;
+            const ipRetry = apiModule.ipLimiter.consume(
               request.ip ?? 'unknown'
             );
             if (ipRetry !== null) {
@@ -415,8 +415,8 @@ export default class HTTPServer {
               return;
             }
             try {
-              const identity = await apiKeyModule.service.authenticate(apiKey);
-              const retry = apiKeyModule.keyLimiter.consume(identity.apiKeyId);
+              const identity = await apiModule.service.authenticate(apiKey);
+              const retry = apiModule.keyLimiter.consume(identity.apiKeyId);
               if (retry !== null) {
                 response.set('Retry-After', String(retry));
                 next(new TooManyRequestsError());

@@ -7,17 +7,17 @@ import {
   createdApiKeySchema,
   createApiKeySchema,
   updateApiKeySchema,
-  availableApiKeyModuleSchema,
-  apiKeyModuleSchema,
-  registerApiKeyModuleSchema,
-} from '@complete-web-app-boilerplate/shared/core/modules/api-key';
-import type ApiKeyService from './api-key.service.js';
-import { ApiKeyRateLimiter } from './api-key-rate-limiter.js';
+  availableAPIModuleSchema,
+  apiModuleSchema,
+  registerAPIModuleSchema,
+} from '@complete-web-app-boilerplate/shared/core/modules/api';
+import type APIService from './api.service.js';
+import { ApiKeyRateLimiter } from './api-rate-limiter.js';
 import { ForbiddenError, TooManyRequestsError } from '../../errors.js';
 
-export default class ApiKeyController extends BaseController<ApiKeyService> {
+export default class APIController extends BaseController<APIService> {
   constructor(
-    service: ApiKeyService,
+    service: APIService,
     private readonly createLimiter: ApiKeyRateLimiter,
     private readonly adminRoleSlug: string
   ) {
@@ -35,7 +35,7 @@ export default class ApiKeyController extends BaseController<ApiKeyService> {
   ) => {
     this.requireAdmin(request);
     response.json(
-      toResponse(apiKeyModuleSchema.array(), await this.service.listModules())
+      toResponse(apiModuleSchema.array(), await this.service.listModules())
     );
   };
 
@@ -44,12 +44,12 @@ export default class ApiKeyController extends BaseController<ApiKeyService> {
     response: Response
   ) => {
     this.requireAdmin(request);
-    const input = this.parseBody(registerApiKeyModuleSchema, request.body);
+    const input = this.parseBody(registerAPIModuleSchema, request.body);
     response
       .status(201)
       .json(
         toResponse(
-          apiKeyModuleSchema,
+          apiModuleSchema,
           await this.service.registerModule(input.moduleId)
         )
       );
@@ -80,7 +80,7 @@ export default class ApiKeyController extends BaseController<ApiKeyService> {
     const auth = this.requireAuth(request);
     response.json(
       toResponse(
-        availableApiKeyModuleSchema.array(),
+        availableAPIModuleSchema.array(),
         await this.service.availableModules(auth.userId)
       )
     );

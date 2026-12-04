@@ -1,47 +1,47 @@
 import type { DataSource } from 'typeorm';
 import BaseModule from '../../base.module.js';
-import ApiKeyService from './api-key.service.js';
-import ApiKeyController from './api-key.controller.js';
+import APIService from './api.service.js';
+import APIController from './api.controller.js';
 import Router from '../../route.js';
-import { ApiKeyRateLimiter } from './api-key-rate-limiter.js';
+import { ApiKeyRateLimiter } from './api-rate-limiter.js';
 import {
   apiKeyMetadataSchema,
   createdApiKeySchema,
   createApiKeySchema,
   updateApiKeySchema,
-  availableApiKeyModuleSchema,
-  apiKeyModuleSchema,
-  registerApiKeyModuleSchema,
-} from '@complete-web-app-boilerplate/shared/core/modules/api-key';
+  availableAPIModuleSchema,
+  apiModuleSchema,
+  registerAPIModuleSchema,
+} from '@complete-web-app-boilerplate/shared/core/modules/api';
 import { z } from 'zod';
 import type AccessControlService from '../access-control/access-control.service.js';
 import type { AppConfig } from '../../types/app.types.js';
 import {
-  ApiKeyEntity,
-  ApiKeyModuleEntity,
-  ApiKeyPermissionEntity,
+  APIEntity,
+  APIModuleEntity,
+  APIPermissionEntity,
 } from './entities/index.js';
 
-export default class ApiKeyModule extends BaseModule {
-  public readonly name = 'api-key';
+export default class APIModule extends BaseModule {
+  public readonly name = 'api';
   public readonly entities = {
-    ApiKeyEntity,
-    ApiKeyModuleEntity,
-    ApiKeyPermissionEntity,
+    APIEntity,
+    APIModuleEntity,
+    APIPermissionEntity,
   };
-  public readonly service: ApiKeyService;
-  public readonly controller: ApiKeyController;
+  public readonly service: APIService;
+  public readonly controller: APIController;
   public readonly router: Router;
   public readonly schema = {
     apiKeyMetadataSchema,
     createdApiKeySchema,
     createApiKeySchema,
     updateApiKeySchema,
-    availableApiKeyModuleSchema,
-    apiKeyModuleSchema,
-    registerApiKeyModuleSchema,
+    availableAPIModuleSchema,
+    apiModuleSchema,
+    registerAPIModuleSchema,
   };
-  public readonly routePath = '/api-key';
+  public readonly routePath = '/api';
   public readonly ipLimiter: ApiKeyRateLimiter;
   public readonly keyLimiter: ApiKeyRateLimiter;
   private readonly createLimiter: ApiKeyRateLimiter;
@@ -68,11 +68,11 @@ export default class ApiKeyModule extends BaseModule {
       limit.createWindowMs,
       limit.maxEntries
     );
-    this.service = new ApiKeyService(
-      dataSource.getRepository(this.entities.ApiKeyEntity),
+    this.service = new APIService(
+      dataSource.getRepository(this.entities.APIEntity),
       accessControl
     );
-    this.controller = new ApiKeyController(
+    this.controller = new APIController(
       this.service,
       this.createLimiter,
       adminRoleSlug
@@ -85,12 +85,12 @@ export default class ApiKeyModule extends BaseModule {
       method: 'get',
       handler: this.controller.listModules,
       summary: 'List registered API key modules (administrator)',
-      operationId: 'api-key:modules:list',
+      operationId: 'api:modules:list',
       protected: true,
       responses: {
         200: {
           description: 'Registered modules',
-          content: json(apiKeyModuleSchema.array()),
+          content: json(apiModuleSchema.array()),
         },
         ...this.router.commonErrors,
       },
@@ -100,15 +100,15 @@ export default class ApiKeyModule extends BaseModule {
       method: 'post',
       handler: this.controller.registerModule,
       summary: 'Register an API key module (administrator)',
-      operationId: 'api-key:modules:create',
+      operationId: 'api:modules:create',
       protected: true,
       request: {
-        body: { required: true, content: json(registerApiKeyModuleSchema) },
+        body: { required: true, content: json(registerAPIModuleSchema) },
       },
       responses: {
         201: {
           description: 'Registered module',
-          content: json(apiKeyModuleSchema),
+          content: json(apiModuleSchema),
         },
         ...this.router.writeErrors,
       },
@@ -118,7 +118,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'delete',
       handler: this.controller.unregisterModule,
       summary: 'Remove an API key module (administrator)',
-      operationId: 'api-key:modules:delete',
+      operationId: 'api:modules:delete',
       protected: true,
       request: { params },
       responses: {
@@ -131,12 +131,12 @@ export default class ApiKeyModule extends BaseModule {
       method: 'get',
       handler: this.controller.availableModules,
       summary: 'List available API key modules and owner permissions',
-      operationId: 'api-key:available-modules',
+      operationId: 'api:available-modules',
       protected: true,
       responses: {
         200: {
           description: 'Available modules',
-          content: json(availableApiKeyModuleSchema.array()),
+          content: json(availableAPIModuleSchema.array()),
         },
         ...this.router.commonErrors,
       },
@@ -146,7 +146,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'get',
       handler: this.controller.list,
       summary: 'List own API keys',
-      operationId: 'api-key:list',
+      operationId: 'api:list',
       protected: true,
       responses: {
         200: {
@@ -161,7 +161,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'post',
       handler: this.controller.create,
       summary: 'Create API key; secret is returned only once',
-      operationId: 'api-key:create',
+      operationId: 'api:create',
       protected: true,
       request: { body: { required: true, content: json(createApiKeySchema) } },
       responses: {
@@ -178,7 +178,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'post',
       handler: this.controller.revoke,
       summary: 'Revoke own API key',
-      operationId: 'api-key:revoke',
+      operationId: 'api:revoke',
       protected: true,
       request: { params },
       responses: {
@@ -192,7 +192,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'get',
       handler: this.controller.get,
       summary: 'Get own API key',
-      operationId: 'api-key:get',
+      operationId: 'api:get',
       protected: true,
       request: { params },
       responses: {
@@ -206,7 +206,7 @@ export default class ApiKeyModule extends BaseModule {
       method: 'patch',
       handler: this.controller.update,
       summary: 'Update own API key',
-      operationId: 'api-key:update',
+      operationId: 'api:update',
       protected: true,
       request: {
         params,

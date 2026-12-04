@@ -5,7 +5,7 @@ import { baseSchema } from '../../base.schema.js';
 extendZodWithOpenApi(z);
 
 export const apiKeyPermissionInputSchema = z.strictObject({
-  apiKeyModuleId: z.uuid(),
+  apiModuleId: z.uuid(),
   canCreate: z.boolean(),
   canRead: z.boolean(),
   canUpdate: z.boolean(),
@@ -18,14 +18,14 @@ const permissionsSchema = z
   .superRefine((items, context) => {
     const ids = new Set<string>();
     items.forEach((item, index) => {
-      if (ids.has(item.apiKeyModuleId)) {
+      if (ids.has(item.apiModuleId)) {
         context.addIssue({
           code: 'custom',
-          path: [index, 'apiKeyModuleId'],
+          path: [index, 'apiModuleId'],
           message: 'Duplicate API key module',
         });
       }
-      ids.add(item.apiKeyModuleId);
+      ids.add(item.apiModuleId);
     });
   });
 
@@ -36,7 +36,7 @@ export const createApiKeySchema = z.strictObject({
 });
 
 export const updateApiKeySchema = createApiKeySchema.partial();
-export const registerApiKeyModuleSchema = z.strictObject({
+export const registerAPIModuleSchema = z.strictObject({
   moduleId: z.uuid(),
 });
 
@@ -58,23 +58,23 @@ export const createdApiKeySchema = apiKeyMetadataSchema
   .extend({ key: z.string() })
   .openapi('CreatedApiKey');
 
-export const apiKeyModuleSchema = baseSchema
+export const apiModuleSchema = baseSchema
   .extend({
     moduleId: z.uuid(),
     name: z.string(),
     code: z.string(),
   })
-  .openapi('ApiKeyModule');
+  .openapi('APIModule');
 
-export const availableApiKeyModuleSchema = apiKeyModuleSchema
+export const availableAPIModuleSchema = apiModuleSchema
   .extend({
-    apiKeyModuleId: z.uuid(),
+    apiModuleId: z.uuid(),
     canCreate: z.boolean(),
     canRead: z.boolean(),
     canUpdate: z.boolean(),
     canDelete: z.boolean(),
   })
-  .openapi('AvailableApiKeyModule');
+  .openapi('AvailableAPIModule');
 
 export type CreateApiKey = z.infer<typeof createApiKeySchema>;
 export type UpdateApiKey = z.infer<typeof updateApiKeySchema>;

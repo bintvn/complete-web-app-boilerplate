@@ -26,7 +26,7 @@ function ProtectedRoute() {
   return (
     <BaseLayout
       sidebarBrand={{
-        title: import.meta.env.VITE_APP_NAME,
+        title: import.meta.env.VITE_APP_NAME ?? 'App',
         subtitle: 'Dashboard',
       }}
       user={user}

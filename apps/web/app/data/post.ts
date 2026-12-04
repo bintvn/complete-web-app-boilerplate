@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { listPosts } from '@complete-web-app-boilerplate/sdk';
+import { listPost } from '@complete-web-app-boilerplate/sdk';
 import { cacheLife, cacheTag } from 'next/cache';
 import { getServerClient } from '../lib/api';
 
@@ -10,7 +10,7 @@ export async function getPosts() {
   cacheTag('posts');
 
   const client = await getServerClient();
-  const { data, error, response } = await listPosts({ client });
+  const { data, error, response } = await listPost({ client });
 
   if (!data) {
     const detail = response ? `HTTP ${response.status}` : 'API request failed';

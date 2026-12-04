@@ -25,7 +25,7 @@ import type { AccessControlEntity } from './entities/access-control.entity.js';
 import type { ModuleEntity } from './entities/module.entity.js';
 import type { ModuleRouteEntity } from './entities/module-route.entity.js';
 import type { RoleEntity } from '../role/entities/index.js';
-import type ApiKeyService from '../api-key/api-key.service.js';
+import type APIService from '../api/api.service.js';
 import type { RoutePermission } from '../../route.js';
 
 export type AccessControlOptions = {
@@ -538,7 +538,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
       permission?: RoutePermission;
     },
     accessRole?: string,
-    apiKeyService?: ApiKeyService
+    apiKeyService?: APIService
   ) {
     return async (
       request: AuthenticatedRequest,
@@ -663,7 +663,7 @@ export default class AccessControlService extends BaseService<AccessControlEntit
     moduleCode: string,
     routePath: string
   ): boolean {
-    if (moduleCode === 'api-key') {
+    if (moduleCode === 'api') {
       return new Set([
         'GET /',
         'POST /',

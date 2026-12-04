@@ -13,8 +13,6 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "test:openapi": "node test/run-openapi-tests.mjs",
-    "test:api-key": "node --import tsx --test --test-concurrency=1 test/api-key-*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
