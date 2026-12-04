@@ -5,6 +5,8 @@ export function toResponse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(normalizeDates(value));
 
   if (!result.success) {
+    console.error(result.error);
+
     throw new InternalServerError(undefined, { cause: result.error });
   }
 
@@ -17,9 +19,7 @@ function normalizeDates(
 ): unknown {
   if (value instanceof Date) return value.toJSON();
   if (value === null || typeof value !== 'object') return value;
-
   if (seen.has(value)) return seen.get(value);
-
   if (Array.isArray(value)) {
     const result: unknown[] = [];
     seen.set(value, result);
@@ -28,10 +28,13 @@ function normalizeDates(
   }
 
   const result: Record<string, unknown> = {};
+
   seen.set(value, result);
+
   for (const [key, item] of Object.entries(value)) {
     result[key] = normalizeDates(item, seen);
   }
+
   return result;
 }
 

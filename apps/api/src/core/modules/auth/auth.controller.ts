@@ -190,8 +190,18 @@ export class AuthController extends BaseController {
     return async (req: AuthenticatedRequest, res: Response): Promise<void> => {
       const auth = this.requireAuth(req);
       const data = await this.authService.me(auth.sub);
+      const result: AuthMe = {
+        id: data.id,
+        createdAt: data.createdAt.toJSON(),
+        updatedAt: data.updatedAt?.toJSON(),
+        disabled: data.disabled,
+        isEmailVerified: data.isEmailVerified,
+        name: data.name,
+        email: data.email,
+        roles: data.roleUsers.map((roleUser) => roleUser.role.slug),
+      };
 
-      res.status(200).json(toResponse(schema.response, data));
+      res.status(200).json(toResponse(schema.response, result));
     };
   };
 

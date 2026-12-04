@@ -31,7 +31,7 @@ import type {
 import { CoreBaseService } from '../../core-base.service.js';
 import type UserService from '../user/user.service.js';
 import type RoleService from '../role/role.service.js';
-import type { RoleEntity } from '../role/entities/index.js';
+import type { RoleEntity, RoleUserEntity } from '../role/entities/index.js';
 import type MailService from '../mail/mail.service.js';
 import type { UserEntity } from '../user/entities/index.js';
 import type { SessionEntity } from './entities/index.js';
@@ -77,6 +77,14 @@ export type VerificationServiceOptions = {
   sendCooldownMs: number;
   sendWindowMs: number;
   maxSendsPerWindow: number;
+};
+
+export type UserWithRoles = Omit<UserEntity, 'roleUsers'> & {
+  roleUsers: Array<
+    Omit<RoleUserEntity, 'role'> & {
+      role: RoleEntity;
+    }
+  >;
 };
 
 export class AuthService extends CoreBaseService {
@@ -579,7 +587,7 @@ export class AuthService extends CoreBaseService {
     }
   }
 
-  public async me(userId: UserEntity['id']) {
+  public async me(userId: UserEntity['id']): Promise<UserWithRoles> {
     const user = await this.userService.repository.findOne({
       where: { id: userId },
       relations: { roleUsers: { role: true } },
@@ -587,7 +595,7 @@ export class AuthService extends CoreBaseService {
 
     if (!user) throw new AuthError('User not found', 401, 'USER_NOT_FOUND');
 
-    return user;
+    return user as UserWithRoles;
   }
 
   public async getSession(
