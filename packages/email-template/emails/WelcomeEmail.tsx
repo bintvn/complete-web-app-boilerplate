@@ -42,7 +42,6 @@ export function WelcomeEmail({
               logoUrl="https://office.relo.ai.id/assets/logo.png"
             />
 
-            {/* Main Greeting */}
             <Heading className="m-0 mb-[12px] text-[24px] font-bold leading-[1.3] tracking-[-0.02em] text-slate-900">
               Welcome to {appName}!
             </Heading>
@@ -51,7 +50,6 @@ export function WelcomeEmail({
               Your account has been created and is ready whenever you are.
             </Text>
 
-            {/* Quick-Start Card */}
             <Section className="mb-[24px] rounded-[10px] border border-solid border-slate-200 bg-slate-50 px-[20px] pb-[22px] pt-[20px]">
               <Text className="m-0 mb-[14px] text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                 Getting started

@@ -102,7 +102,6 @@ export function EmailChangedNotificationEmail({
               </Row>
             </Section>
 
-            {/* Security Warning Callout */}
             <Section className="rounded-[8px] border border-l-[4px] border-solid border-amber-200 border-l-amber-500 bg-amber-50 px-[18px] py-[16px]">
               <Text className="m-0 mb-[4px] text-[14px] font-semibold text-amber-800">
                 Didn’t authorize this change?
