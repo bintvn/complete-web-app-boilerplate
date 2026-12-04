@@ -37,10 +37,7 @@ export function WelcomeEmail({
         </Preview>
         <Body className="bg-slate-50 px-[16px] py-[48px] font-sans antialiased">
           <Container className="mx-auto max-w-[520px] rounded-[12px] border border-solid border-slate-200 bg-white px-[36px] py-[40px] shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-            <Header
-              appName={appName}
-              logoUrl="https://office.relo.ai.id/assets/logo.png"
-            />
+            <Header appName={appName} />
 
             <Heading className="m-0 mb-[12px] text-[24px] font-bold leading-[1.3] tracking-[-0.02em] text-slate-900">
               Welcome to {appName}!
