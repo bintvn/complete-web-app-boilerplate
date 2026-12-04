@@ -10,6 +10,7 @@ import { MailStatus, type MailEntity } from './entities/mail.entity.js';
 import {
   renderEmail,
   LoginNotificationEmail,
+  EmailChangedNotificationEmail,
   VerificationCodeEmail,
   WelcomeEmail,
 } from '@complete-web-app-boilerplate/email-template';
@@ -220,6 +221,56 @@ export default class MailService extends BaseService<MailEntity> {
       });
     } catch {
       console.error('Could not record login notification delivery');
+    }
+    return sent;
+  }
+
+  public async sendEmailChangedNotification(params: {
+    email: string;
+    oldEmail: string;
+    newEmail: string;
+    changedAt: Date;
+  }): Promise<boolean> {
+    if (!this.isSMTPConfigured()) return false;
+    const subject = 'Your account email was changed';
+    const props = {
+      appName: this.appName,
+      oldEmail: params.oldEmail,
+      newEmail: params.newEmail,
+      changedAt: params.changedAt.toISOString(),
+    };
+    const [html, text] = await Promise.all([
+      renderEmail(EmailChangedNotificationEmail, props),
+      renderEmail(EmailChangedNotificationEmail, props, { plainText: true }),
+    ]);
+    let sent = false;
+    try {
+      const result = await this.transporter.sendMail({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+      });
+      sent = result.accepted.length > 0;
+      if (!sent) console.warn('Email change notification delivery failed');
+    } catch {
+      console.warn('Email change notification delivery failed');
+    }
+    try {
+      const now = new Date();
+      await this.create({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+        status: sent ? MailStatus.SENT : MailStatus.FAILED,
+        sentAt: sent ? now : null,
+        failedAt: sent ? null : now,
+      });
+    } catch {
+      console.error('Could not record email change notification delivery');
     }
     return sent;
   }

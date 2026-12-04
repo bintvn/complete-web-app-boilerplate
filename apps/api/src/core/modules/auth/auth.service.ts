@@ -893,10 +893,11 @@ export class AuthService extends CoreBaseService {
             409,
             'EMAIL_ALREADY_EXISTS'
           );
+        const oldEmail = user.email;
         user.email = email;
         user.isEmailVerified = true;
         await repository.save(user);
-        return true;
+        return { oldEmail, changedAt: new Date() };
       }
     );
     if (!verified)
@@ -905,6 +906,20 @@ export class AuthService extends CoreBaseService {
         400,
         'EMAIL_VERIFICATION_INVALID'
       );
+    await Promise.all(
+      [verified.oldEmail, email].map(async (recipient) => {
+        try {
+          await this.mailService.sendEmailChangedNotification({
+            email: recipient,
+            oldEmail: verified.oldEmail,
+            newEmail: email,
+            changedAt: verified.changedAt,
+          });
+        } catch {
+          console.warn('Email change notification delivery failed');
+        }
+      })
+    );
   }
 
   /** Requests a reset code without revealing whether an account exists. */
