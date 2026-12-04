@@ -41,18 +41,3 @@ function normalizeDates(
 export function serializeDate(value: Date | null | undefined) {
   return value?.toJSON() ?? value;
 }
-
-export function serializeRelationDates<
-  T extends {
-    createdAt?: Date;
-    updatedAt?: Date | null;
-    deletedAt?: Date | null;
-  },
->(entity: T) {
-  return {
-    ...entity,
-    createdAt: serializeDate(entity.createdAt),
-    updatedAt: serializeDate(entity.updatedAt),
-    deletedAt: serializeDate(entity.deletedAt),
-  };
-}
