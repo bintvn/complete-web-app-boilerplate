@@ -363,13 +363,9 @@ export class AuthController extends BaseController {
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
       const { email, code } = schema.input.parse(req.body);
-      const token = await this.authService.verifyPasswordReset(email, code);
+      const proof = await this.authService.verifyPasswordReset(email, code);
 
-      res.status(200).json(
-        toResponse(schema.response, {
-          token,
-        })
-      );
+      res.status(200).json(toResponse(schema.response, proof));
     };
   };
 

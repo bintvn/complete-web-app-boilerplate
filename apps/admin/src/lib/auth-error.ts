@@ -7,6 +7,7 @@ export class AuthApiError extends Error {
             message?: string;
             code?: string;
             errors?: Array<string | { message?: string }>;
+            error?: string;
           })
         : {};
     super(
@@ -15,6 +16,7 @@ export class AuthApiError extends Error {
           ?.map((issue) => (typeof issue === 'string' ? issue : issue.message))
           .filter(Boolean)
           .join(', ') ||
+        value.error ||
         'Permintaan gagal. Silakan coba lagi.'
     );
     this.code = value.code;

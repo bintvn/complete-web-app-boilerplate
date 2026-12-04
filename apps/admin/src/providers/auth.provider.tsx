@@ -71,6 +71,9 @@ client.interceptors.response.use(async (response, request) => {
     '/auth/sign-up',
     '/auth/verify/email',
     '/auth/verify/email/resend',
+    '/auth/password-reset/request',
+    '/auth/password-reset/verify',
+    '/auth/password-reset/complete',
   ].includes(path);
   if (response.status !== 401 || publicAuth) return response;
   const previousToken = request.headers

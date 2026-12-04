@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@complete-web-app-boilerplate/ui/components/card';
+import Message from '../components/message';
 
 export default function EmailVerificationPage() {
   const [params] = useSearchParams();
@@ -75,30 +76,24 @@ export default function EmailVerificationPage() {
       </CardHeader>
       <CardContent>
         <form className="grid gap-4" onSubmit={submit}>
-          {error && (
-            <p role="alert" className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="text-sm">
-              {notice}
-            </p>
-          )}
-          <Label htmlFor="verify-code" className="sr-only">
-            OTP Code
-          </Label>
-          <InputOTPWithSeparator
-            id="verify-code"
-            containerClassName="justify-center"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]*"
-            value={code}
-            onChange={setCode}
-            required
-            disabled={busy}
-          />
+          {error && <Message tone="error">{error}</Message>}
+          {notice && <Message tone="success">{notice}</Message>}
+          <div className="flex flex-col items-center gap-3">
+            <Label htmlFor="verify-code" className="text-center">
+              OTP Code
+            </Label>
+            <InputOTPWithSeparator
+              id="verify-code"
+              containerClassName="justify-center"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]*"
+              value={code}
+              onChange={setCode}
+              required
+              disabled={busy}
+            />
+          </div>
           <Button type="submit" disabled={busy || code.length !== 6}>
             Verify
           </Button>

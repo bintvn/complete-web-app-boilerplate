@@ -139,7 +139,15 @@ export class AuthService extends CoreBaseService {
         if (existingUser)
           throw new AuthError('Email Exists', 409, 'EMAIL_ALREADY_EXISTS');
 
-        const role = await this.roleService.getBy({ slug: 'user' }, manager);
+        const firstRecord = await userRepository.findOne({
+          where: {},
+          select: { id: true },
+        });
+
+        const role = await this.roleService.getBy(
+          { slug: firstRecord ? 'user' : 'admin' },
+          manager
+        );
 
         if (!role) throw new NotFoundError('User Role not found');
 
@@ -937,7 +945,7 @@ export class AuthService extends CoreBaseService {
   public async verifyPasswordReset(
     email: string,
     code: string
-  ): Promise<string> {
+  ): Promise<{ token: string; expiresAt: string }> {
     const token = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findResetUser(email, manager);
@@ -1255,7 +1263,7 @@ export class AuthService extends CoreBaseService {
     issueProof: async (
       target: VerificationTarget,
       manager: EntityManager
-    ): Promise<string> => {
+    ): Promise<{ token: string; expiresAt: string }> => {
       const repository = manager.getRepository(
         this.verificationRepository.target
       );
@@ -1275,8 +1283,8 @@ export class AuthService extends CoreBaseService {
       challenge.consumedAt = null;
       challenge.failedAttempts = 0;
       challenge.issuedAtHistory = [];
-      await repository.save(challenge);
-      return proof;
+      const saved = await repository.save(challenge);
+      return { token: proof, expiresAt: saved.expiresAt.toISOString() };
     },
     invalidate: async (
       target: VerificationTarget,

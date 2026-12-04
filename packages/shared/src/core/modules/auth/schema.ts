@@ -66,7 +66,10 @@ export const completePasswordResetSchema = resendEmailVerificationSchema.extend(
 export type CompletePasswordResetInput = z.infer<
   typeof completePasswordResetSchema
 >;
-export const passwordResetTokenResponseSchema = z.object({ token: z.string() });
+export const passwordResetTokenResponseSchema = z.object({
+  token: z.string(),
+  expiresAt: z.iso.datetime(),
+});
 
 export type PasswordResetTokenResponse = z.infer<
   typeof passwordResetTokenResponseSchema

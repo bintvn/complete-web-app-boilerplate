@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { type FormEvent, useState } from 'react';
-import Message from './components/message';
+import Message from '../components/message';
 import { useAuth } from '@/hooks/use-auth';
 import { AuthApiError } from '@/lib/auth-error';
 import { AuthVideo } from '@/components/auth-video';
@@ -116,7 +116,7 @@ export default function SignInPage() {
       navigate(`/auth/email-verification?email=${encodeURIComponent(email)}`, {
         state: {
           notice:
-            'Jika email terdaftar dan belum diverifikasi, kode telah dikirim.',
+            'If email is registered and not verified, code has been resent.',
         },
       });
     } catch (error) {

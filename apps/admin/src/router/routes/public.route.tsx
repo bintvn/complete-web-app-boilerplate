@@ -12,7 +12,6 @@ const EmailVerificationPage = lazy(
 const ForgotPasswordPage = lazy(
   () => import('../../pages/auth/forgot-password')
 );
-const ResetPasswordPage = lazy(() => import('../../pages/auth/reset-password'));
 
 function PublicRoute() {
   const { user } = useAuth();
@@ -49,10 +48,6 @@ export const publicRoutes: RouteObject[] = [
       {
         path: '/auth/forgot-password',
         element: <ForgotPasswordPage />,
-      },
-      {
-        path: '/auth/reset-password',
-        element: <ResetPasswordPage />,
       },
       {
         path: '/auth/email-verification',
