@@ -5,8 +5,13 @@ import { DialogProvider } from './providers/dialog.provider';
 import { AuthProvider } from './providers/auth.provider';
 import { LoadingProvider } from './providers/loading.provider';
 import { router } from './router';
+import { useEffect } from 'react';
 
 function App() {
+  useEffect(() => {
+    document.title = import.meta.env.VITE_APP_NAME ?? 'Admin';
+  });
+
   return (
     <LoadingProvider>
       <ThemeProvider defaultTheme="dark" storageKey="livingkostpro-admin-theme">
