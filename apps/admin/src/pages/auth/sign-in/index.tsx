@@ -274,15 +274,18 @@ export default function SignInPage() {
                   Masukkan kode OTP
                 </Link>
               )}
-              <div className="text-center text-sm">
-                Don&apos;t have an account?{' '}
-                <Link
-                  to="/auth/sign-up"
-                  className="underline underline-offset-4"
-                >
-                  Sign Up
-                </Link>
-              </div>
+              {import.meta.env.VITE_ENABLE_SIGN_UP &&
+                import.meta.env.VITE_ENABLE_SIGN_UP === 'true' && (
+                  <div className="text-center text-sm">
+                    Don&apos;t have an account?{' '}
+                    <Link
+                      to="/auth/sign-up"
+                      className="underline underline-offset-4"
+                    >
+                      Sign Up
+                    </Link>
+                  </div>
+                )}
             </div>
           </form>
           <AuthVideo videoUrl="/assets/videos/bg-video.mp4" />

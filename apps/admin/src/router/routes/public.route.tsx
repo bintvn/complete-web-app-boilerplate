@@ -33,6 +33,15 @@ function PublicRoute() {
   );
 }
 
+const signUpComponent: RouteObject | undefined =
+  import.meta.env.VITE_ENABLE_SIGN_UP &&
+  import.meta.env.VITE_ENABLE_SIGN_UP === 'true'
+    ? {
+        path: '/auth/sign-up',
+        element: <SignUpPage />,
+      }
+    : undefined;
+
 export const publicRoutes: RouteObject[] = [
   {
     element: <PublicRoute />,
@@ -41,10 +50,7 @@ export const publicRoutes: RouteObject[] = [
         path: '/auth/sign-in',
         element: <SignInPage />,
       },
-      {
-        path: '/auth/sign-up',
-        element: <SignUpPage />,
-      },
+      ...(signUpComponent ? [signUpComponent] : []),
       {
         path: '/auth/forgot-password',
         element: <ForgotPasswordPage />,
