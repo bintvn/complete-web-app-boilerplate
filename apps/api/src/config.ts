@@ -34,6 +34,7 @@ export default appConfig(() => {
         otpSecret: process.env.OTP_SECRET,
       },
       cookie: {
+        name: process.env.COOKIE_NAME,
         secret: process.env.COOKIE_SECRET,
         expiresInSeconds: process.env.COOKIE_EXPIRES_IN_SECOND
           ? parseInt(process.env.COOKIE_EXPIRES_IN_SECOND, 10)
