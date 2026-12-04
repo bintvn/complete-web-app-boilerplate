@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import type { AuthService } from './auth.service.js';
 import type { SessionEntity } from './entities/index.js';
 import { AuthError, ForbiddenError } from '../../errors.js';
@@ -419,33 +420,46 @@ export class AuthController extends BaseController {
 
   private readRefreshCookie(req: Request): AuthRefreshToken | undefined {
     const name = this.config.cookie.name;
-    const value: unknown = req.signedCookies[name];
-    const unsigned: unknown = req.cookies[name];
-    if (value === undefined && unsigned === undefined) return undefined;
+    const value: unknown = req.cookies[name];
+
+    if (value === undefined && req.signedCookies[name] === undefined)
+      return undefined;
+
     if (typeof value !== 'string')
       throw new AuthError('Invalid refresh cookie', 401, 'TOKEN_INVALID');
+
     try {
-      const parsed = authRefreshTokenSchema.safeParse(JSON.parse(value));
+      const payload = jwt.verify(value, this.config.cookie.secret, {
+        algorithms: ['HS256'],
+      });
+
+      if (typeof payload === 'string' || typeof payload.exp !== 'number')
+        throw new Error('Missing cookie expiration');
+
+      const parsed = authRefreshTokenSchema.safeParse(payload);
+
       if (parsed.success) return parsed.data;
     } catch {
       // Invalid cookie values are authentication failures.
     }
+
     throw new AuthError('Invalid refresh cookie', 401, 'TOKEN_INVALID');
   }
 
   private setRefreshCookie(res: Response, token: AuthRefreshToken): void {
-    res.cookie(this.config.cookie.name, JSON.stringify(token), {
-      signed: true,
+    const value = jwt.sign(token, this.config.cookie.secret, {
+      algorithm: 'HS256',
+      expiresIn: this.config.cookie.expiresInSeconds,
+    });
+
+    res.cookie(this.config.cookie.name, value, {
       httpOnly: true,
       sameSite: 'none',
       secure: true,
       path: '/',
-      maxAge:
-        Math.min(
-          this.config.cookie.expiresInSeconds,
-          token.refreshTokenExpiresIn
-        ) * 1000,
+      maxAge: this.config.cookie.expiresInSeconds * 1000,
     });
+
     res.set('Cache-Control', 'no-store');
   }
 
