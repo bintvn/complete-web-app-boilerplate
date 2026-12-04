@@ -14,7 +14,7 @@ import PageHeader from '../../../components/page-header';
 import type { UserDTO } from '@/types/dtos';
 
 export default function AccountSettings() {
-  const { user: authenticatedUser } = useAuth();
+  const { user: authenticatedUser, updateUser } = useAuth();
   const [user, setUser] = useState<UserDTO | null>(authenticatedUser);
 
   useEffect(() => {
@@ -33,7 +33,13 @@ export default function AccountSettings() {
       <PageContent className="px-4 lg:px-6 grid gap-6 lg:grid-cols-2">
         <PersonalInfoCard user={user} onUserChange={setUser} />
         <PasswordCard />
-        <EmailCard user={user} onUserChange={setUser} />
+        <EmailCard
+          user={user}
+          onUserChange={(nextUser) => {
+            setUser(nextUser);
+            updateUser(nextUser);
+          }}
+        />
         <DeleteAccountCard />
       </PageContent>
     </PageContainer>

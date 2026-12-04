@@ -135,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const value: AuthContextValue = {
     user,
+    updateUser: setUser,
     session,
     async signIn(input) {
       return check(await authSignIn({ body: input }));

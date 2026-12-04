@@ -9,6 +9,7 @@ import type {
 
 export type AuthContextValue = {
   user: AuthMeResponse | null;
+  updateUser: (user: AuthMeResponse) => void;
   session: AuthSessionResponse | null;
   signIn: (input: {
     email: string;

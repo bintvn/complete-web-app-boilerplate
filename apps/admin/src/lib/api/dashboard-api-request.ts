@@ -7,6 +7,8 @@ import {
   authRequestPasswordReset,
   authVerifyPasswordReset,
   authCompletePasswordReset,
+  authChangeEmail,
+  authVerifyChangedEmail,
 } from '@complete-web-app-boilerplate/sdk';
 
 function check<T>(result: { data?: T; error?: unknown }): T {
@@ -37,9 +39,15 @@ export const apiRequest = {
     me: (): Promise<ApiSuccess<UserDTO>> => unavailable(),
     edit: (_input: { name: string }): Promise<ApiSuccess<UserDTO>> =>
       unavailable(),
-    changeEmail: (_input: { email: string }): Promise<ApiSuccess<UserDTO>> =>
-      unavailable(),
-    verifyEmail: (_code: number): Promise<void> => unavailable(),
+    async changeEmail(input: { newEmail: string }): Promise<void> {
+      check(await authChangeEmail({ body: input }));
+    },
+    async verifyChangedEmail(input: {
+      newEmail: string;
+      code: string;
+    }): Promise<void> {
+      check(await authVerifyChangedEmail({ body: input }));
+    },
     changePassword: (_input: { password: string }): Promise<void> =>
       unavailable(),
     deleteAccount: (): Promise<void> => unavailable(),
