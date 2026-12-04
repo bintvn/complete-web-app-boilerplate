@@ -13,6 +13,7 @@ import { Label } from '@complete-web-app-boilerplate/ui/components/label';
 import { Input } from '@complete-web-app-boilerplate/ui/components/input';
 import { InputOTPWithSeparator } from '@/components/InputOTPWithSeparator';
 import { Button } from '@complete-web-app-boilerplate/ui/components/button';
+import { PasswordInput } from '@/components/password-input';
 
 export default function SignInPage() {
   const { signIn, verifyLogin, resendLogin, resendVerification } = useAuth();
@@ -190,9 +191,8 @@ export default function SignInPage() {
                         Forgot password?
                       </Link>
                     </div>
-                    <Input
+                    <PasswordInput
                       id="password"
-                      type="password"
                       value={password}
                       disabled={submitting}
                       placeholder="Password"

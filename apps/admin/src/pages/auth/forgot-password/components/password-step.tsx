@@ -1,5 +1,5 @@
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@complete-web-app-boilerplate/ui/components/button';
-import { Input } from '@complete-web-app-boilerplate/ui/components/input';
 import { Label } from '@complete-web-app-boilerplate/ui/components/label';
 
 export function PasswordStep({
@@ -19,30 +19,30 @@ export function PasswordStep({
     <>
       <div className="grid gap-3">
         <Label htmlFor="password">New Password</Label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
-          autoComplete="new-password"
+          value={password}
+          disabled={busy}
+          placeholder="Password"
           minLength={8}
           maxLength={128}
-          value={password}
           onChange={(event) => setPassword(event.target.value)}
+          autoComplete="new-password"
           required
-          disabled={busy}
         />
       </div>
       <div className="grid gap-3">
         <Label htmlFor="confirm-password">Confirm Password</Label>
-        <Input
+        <PasswordInput
           id="confirm-password"
-          type="password"
-          autoComplete="new-password"
+          value={confirmation}
+          disabled={busy}
+          placeholder="Password"
           minLength={8}
           maxLength={128}
-          value={confirmation}
           onChange={(event) => setConfirmation(event.target.value)}
+          autoComplete="new-password"
           required
-          disabled={busy}
         />
       </div>
       <Button type="submit" disabled={busy}>

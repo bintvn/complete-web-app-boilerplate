@@ -10,6 +10,7 @@ import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 import { Label } from '@complete-web-app-boilerplate/ui/components/label';
 import { Input } from '@complete-web-app-boilerplate/ui/components/input';
 import { AuthVideo } from '@/components/auth-video';
+import { PasswordInput } from '@/components/password-input';
 
 export default function SignUpPage() {
   const { signUp, resendVerification } = useAuth();
@@ -107,17 +108,17 @@ export default function SignUpPage() {
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="password">Password</Label>
-                      <Input
+                      <PasswordInput
                         id="password"
-                        type="password"
                         value={password}
+                        disabled={submitting}
                         placeholder="Your new password"
                         onChange={(event) => setPassword(event.target.value)}
-                        autoComplete="new-password"
+                        autoComplete="current-password"
                         required
-                        disabled={submitting}
                       />
                     </div>
+
                     <Button
                       type="submit"
                       className="w-full cursor-pointer"

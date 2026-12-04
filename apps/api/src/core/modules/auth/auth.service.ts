@@ -122,51 +122,44 @@ export class AuthService extends CoreBaseService {
   public async register(input: RegisterInput): Promise<void> {
     const normalizedEmail = this.normalizeEmail(input.email);
 
-    const user = await this.userService.repository.manager.transaction(
-      async (manager) => {
-        const userRepository = manager.getRepository(
-          this.userService.repository.target
-        );
-        const existingUser = await userRepository.findOne({
-          select: {
-            id: true,
-          },
-          where: {
-            email: normalizedEmail,
-          },
-        });
+    await this.userService.repository.manager.transaction(async (manager) => {
+      const userRepository = manager.getRepository(
+        this.userService.repository.target
+      );
+      const existingUser = await userRepository.findOne({
+        select: {
+          id: true,
+        },
+        where: {
+          email: normalizedEmail,
+        },
+      });
 
-        if (existingUser)
-          throw new AuthError('Email Exists', 409, 'EMAIL_ALREADY_EXISTS');
+      if (existingUser)
+        throw new AuthError('Email Exists', 409, 'EMAIL_ALREADY_EXISTS');
 
-        const firstRecord = await userRepository.findOne({
-          where: {},
-          select: { id: true },
-        });
+      const firstRecord = await userRepository.findOne({
+        where: {},
+        select: { id: true },
+      });
 
-        const role = await this.roleService.getBy(
-          { slug: firstRecord ? 'user' : 'admin' },
-          manager
-        );
+      const role = await this.roleService.getBy(
+        { slug: firstRecord ? 'user' : 'admin' },
+        manager
+      );
 
-        if (!role) throw new NotFoundError('User Role not found');
+      if (!role) throw new NotFoundError('User Role not found');
 
-        return await this.userService.create(
-          {
-            isEmailVerified: false,
-            name: input.name.trim(),
-            email: normalizedEmail,
-            passwordHash: await this.password.hash(input.password),
-            roleIds: [role.id],
-          },
-          manager
-        );
-      }
-    );
-
-    await this.mailService.sendWelcomeMail({
-      email: user.email,
-      userName: user.name,
+      return await this.userService.create(
+        {
+          isEmailVerified: false,
+          name: input.name.trim(),
+          email: normalizedEmail,
+          passwordHash: await this.password.hash(input.password),
+          roleIds: [role.id],
+        },
+        manager
+      );
     });
   }
 
@@ -1130,7 +1123,7 @@ export class AuthService extends CoreBaseService {
   }
 
   public async verifyEmail(email: string, code: string): Promise<void> {
-    const verified = await this.userService.repository.manager.transaction(
+    const user = await this.userService.repository.manager.transaction(
       async (manager) => {
         const user = await this.findPendingVerificationUser(email, manager);
         if (!user) return false;
@@ -1147,17 +1140,23 @@ export class AuthService extends CoreBaseService {
           .update(user.id, {
             isEmailVerified: true,
           });
-        return true;
+
+        return user;
       }
     );
 
-    if (!verified) {
+    if (!user) {
       throw new AuthError(
         'Invalid or expired email verification code',
         400,
         'EMAIL_VERIFICATION_INVALID'
       );
     }
+
+    await this.mailService.sendWelcomeMail({
+      email: user.email,
+      userName: user.name,
+    });
   }
 
   public async resendEmailVerification(email: string): Promise<void> {

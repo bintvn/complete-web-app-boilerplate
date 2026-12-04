@@ -60,12 +60,19 @@ export default class MailService extends BaseService<MailEntity> {
 
     if (!this.isSMTPConfigured()) return false;
 
-    const subject = 'Welcome to the app';
-    const text = `Welcome ${userName}!`;
-    const html = await renderEmail(WelcomeEmail, {
-      appName: this.appName,
+    const subject = `Welcome to ${this.appName}`;
+    const details = {
       userName,
-    });
+      appName: this.appName,
+      loginUrl: process.env.ADMIN_URL
+        ? `${process.env.ADMIN_URL}/auth/sign-in`
+        : undefined,
+    };
+    const [html, text] = await Promise.all([
+      renderEmail(WelcomeEmail, details),
+      renderEmail(WelcomeEmail, details, { plainText: true }),
+    ]);
+
     let sent = false;
 
     try {
