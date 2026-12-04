@@ -36,6 +36,7 @@ export interface MailModuleOptions extends BaseModuleOptions {
      */
     password: string | undefined;
   };
+  appName?: string;
   dataSource: DataSource;
 }
 
@@ -49,7 +50,8 @@ export default class MailModule extends BaseModule {
 
     this.service = new MailService(
       options.dataSource.getRepository(this.entities.MailEntity),
-      options.smtp
+      options.smtp,
+      options.appName ?? 'App'
     );
   }
 }

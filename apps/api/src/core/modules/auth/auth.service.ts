@@ -41,7 +41,6 @@ import type {
   ChangeEmailInput,
   ChangePasswordInput,
   ClientMetadata,
-  ClientMetadataSchema,
   RegisterInput,
   SessionInfo,
   SignInInput,
@@ -49,6 +48,7 @@ import type {
 import type { VerificationEntity } from './entities/verification.entity.js';
 import { hash, verify } from '@node-rs/argon2';
 
+const LOGIN_PURPOSE = 'login';
 const EMAIL_VERIFICATION_PURPOSE = 'verify_email';
 const EMAIL_CHANGE_PURPOSE = 'change_email';
 const PASSWORD_RESET_PURPOSE = 'password_reset';
@@ -155,69 +155,292 @@ export class AuthService extends CoreBaseService {
   }
 
   /** Authenticates credentials and refuses to create a session for disabled accounts. */
-  public async signin(
-    input: SignInInput,
-    metadata: ClientMetadataSchema
-  ): Promise<AuthTokensSchema> {
+  public async signin(input: SignInInput): Promise<{ challenge: string }> {
     const normalizedEmail = this.normalizeEmail(input.email);
 
-    return this.userService.repository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(
-        this.userService.repository.target
-      );
-      const lockedUser = await repository.findOne({
-        where: { email: normalizedEmail },
-        lock: { mode: 'pessimistic_write' },
-      });
-      const user =
-        lockedUser &&
-        (await repository.findOne({
-          where: {
-            id: lockedUser.id,
-          },
-          relations: {
-            roleUsers: {
-              role: true,
+    const delivery = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const repository = manager.getRepository(
+          this.userService.repository.target
+        );
+        const lockedUser = await repository.findOne({
+          where: { email: normalizedEmail },
+          lock: { mode: 'pessimistic_write' },
+        });
+        const user =
+          lockedUser &&
+          (await repository.findOne({
+            where: {
+              id: lockedUser.id,
             },
-          },
-        }));
+            relations: {
+              roleUsers: {
+                role: true,
+              },
+            },
+          }));
 
-      if (!user)
-        throw new AuthError(
-          'Wrong email or password',
-          401,
-          'INVALID_CREDENTIALS'
+        if (!user)
+          throw new AuthError(
+            'Wrong email or password',
+            401,
+            'INVALID_CREDENTIALS'
+          );
+
+        if (!user.passwordHash)
+          throw new AuthError('Password not set', 401, 'INVALID_CREDENTIALS');
+
+        const isPasswordValid = await this.password.verify(
+          user.passwordHash,
+          input.password
         );
 
-      if (!user.passwordHash)
-        throw new AuthError('Password not set', 401, 'INVALID_CREDENTIALS');
+        if (!isPasswordValid) {
+          throw new AuthError(
+            'Wrong email or password',
+            401,
+            'INVALID_CREDENTIALS'
+          );
+        }
 
-      const isPasswordValid = await this.password.verify(
-        user.passwordHash,
-        input.password
-      );
+        if (user.disabled) throw new ForbiddenError('account is disabled');
 
-      if (!isPasswordValid) {
-        throw new AuthError(
-          'Wrong email or password',
-          401,
-          'INVALID_CREDENTIALS'
-        );
+        if (!user.isEmailVerified)
+          throw new AuthError(
+            'Email is not verified',
+            400,
+            'EMAIL_NOT_VERIFIED'
+          );
+
+        const target = {
+          userId: user.id,
+          purpose: LOGIN_PURPOSE,
+          destination: user.email,
+        };
+        const nonce = randomBytes(16).toString('hex');
+        const issued = await this.verification.issue(target, manager, nonce);
+        if (!issued)
+          throw new AuthError(
+            'Please wait before requesting another code',
+            429,
+            'EMAIL_SEND_LIMITED'
+          );
+        return {
+          email: user.email,
+          ...issued,
+          challenge: this.makeLoginChallenge(user, issued.code, nonce),
+        };
       }
+    );
+    await this.sendLoginCode(delivery);
+    return { challenge: delivery.challenge };
+  }
 
-      if (user.disabled) throw new ForbiddenError('account is disabled');
-
-      if (!user.isEmailVerified)
-        throw new AuthError('Email is not verified', 400, 'EMAIL_NOT_VERIFIED');
-
-      const authUser = {
-        id: user.id,
+  private makeLoginChallenge(
+    user: UserEntity,
+    code: string,
+    nonce: string
+  ): string {
+    const target = {
+      userId: user.id,
+      purpose: LOGIN_PURPOSE,
+      destination: user.email,
+    };
+    return jwt.sign(
+      {
+        type: 'login_challenge',
+        password: createHmac('sha256', this.otpSecret)
+          .update(user.passwordHash ?? '')
+          .digest('hex'),
+        digest: this.verification.digest(target, code + nonce),
+        nonce,
         email: user.email,
-        roles: this.extractRoles(user),
-      };
+      },
+      this.otpSecret,
+      {
+        subject: user.id,
+        expiresIn: this.config.verification.codeTtlMinutes * 60,
+        algorithm: 'HS256',
+      }
+    );
+  }
 
-      return this.createSessionAndTokens(authUser, manager, metadata);
+  private parseLoginChallenge(challenge: string): {
+    sub: string;
+    password: string;
+    digest: string;
+    email: string;
+    nonce: string;
+  } {
+    try {
+      const payload = jwt.verify(challenge, this.otpSecret, {
+        algorithms: ['HS256'],
+      });
+      if (
+        typeof payload === 'string' ||
+        payload.type !== 'login_challenge' ||
+        typeof payload.sub !== 'string' ||
+        typeof payload.password !== 'string' ||
+        typeof payload.digest !== 'string' ||
+        typeof payload.email !== 'string' ||
+        typeof payload.nonce !== 'string'
+      )
+        throw new Error();
+      return {
+        sub: payload.sub,
+        password: payload.password,
+        digest: payload.digest,
+        email: payload.email,
+        nonce: payload.nonce,
+      };
+    } catch {
+      throw new AuthError(
+        'Invalid or expired login challenge',
+        401,
+        'LOGIN_CHALLENGE_INVALID'
+      );
+    }
+  }
+
+  private async lockedLoginUser(challenge: string, manager: EntityManager) {
+    const proof = this.parseLoginChallenge(challenge);
+    const repository = manager.getRepository(
+      this.userService.repository.target
+    );
+    const locked = await repository.findOne({
+      where: { id: proof.sub },
+      lock: { mode: 'pessimistic_write' },
     });
+    if (
+      !locked ||
+      locked.disabled ||
+      !locked.isEmailVerified ||
+      !locked.passwordHash ||
+      createHmac('sha256', this.otpSecret)
+        .update(locked.passwordHash)
+        .digest('hex') !== proof.password ||
+      locked.email !== proof.email
+    )
+      throw new AuthError(
+        'Invalid or expired login challenge',
+        401,
+        'LOGIN_CHALLENGE_INVALID'
+      );
+    const target = {
+      userId: locked.id,
+      purpose: LOGIN_PURPOSE,
+      destination: locked.email,
+    };
+    const current = await this.verification.findChallenge(target, manager);
+    if (
+      !current ||
+      current.codeDigest !== proof.digest ||
+      current.consumedAt ||
+      current.expiresAt <= new Date()
+    )
+      throw new AuthError(
+        'Invalid or expired login challenge',
+        401,
+        'LOGIN_CHALLENGE_INVALID'
+      );
+    return { locked, target, nonce: proof.nonce };
+  }
+
+  private async sendLoginCode(delivery: {
+    email: string;
+    code: string;
+    expiresInMinutes: number;
+  }) {
+    if (
+      !(await this.mailService.sendVerificationMail({
+        ...delivery,
+        subject: 'Your sign-in code',
+        title: 'Confirm your sign-in',
+        message: 'Enter this code to finish signing in.',
+      }))
+    )
+      throw new AuthError(
+        'Unable to send verification email',
+        503,
+        'EMAIL_DELIVERY_FAILED'
+      );
+  }
+
+  public async resendLogin(challenge: string): Promise<{ challenge: string }> {
+    const delivery = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const { locked, target } = await this.lockedLoginUser(
+          challenge,
+          manager
+        );
+        const nonce = randomBytes(16).toString('hex');
+        const issued = await this.verification.issue(target, manager, nonce);
+        if (!issued)
+          throw new AuthError(
+            'Please wait before requesting another code',
+            429,
+            'EMAIL_SEND_LIMITED'
+          );
+        return {
+          email: locked.email,
+          ...issued,
+          challenge: this.makeLoginChallenge(locked, issued.code, nonce),
+        };
+      }
+    );
+    await this.sendLoginCode(delivery);
+    return { challenge: delivery.challenge };
+  }
+
+  public async verifyLogin(
+    challenge: string,
+    code: string,
+    metadata: ClientMetadata
+  ): Promise<AuthTokensSchema> {
+    const result = await this.userService.repository.manager.transaction(
+      async (manager) => {
+        const { locked, target, nonce } = await this.lockedLoginUser(
+          challenge,
+          manager
+        );
+        if (!(await this.verification.consume(target, code, manager, nonce)))
+          return null;
+        const user = await manager
+          .getRepository(this.userService.repository.target)
+          .findOne({
+            where: { id: locked.id },
+            relations: { roleUsers: { role: true } },
+          });
+        if (!user)
+          throw new AuthError(
+            'Invalid login challenge',
+            401,
+            'LOGIN_CHALLENGE_INVALID'
+          );
+        const tokens = await this.createSessionAndTokens(
+          { id: user.id, email: user.email, roles: this.extractRoles(user) },
+          manager,
+          metadata
+        );
+        return { tokens, email: user.email, loginTime: new Date() };
+      }
+    );
+    if (!result)
+      throw new AuthError(
+        'Invalid or expired login code',
+        400,
+        'LOGIN_CODE_INVALID'
+      );
+    try {
+      await this.mailService.sendLoginNotification({
+        email: result.email,
+        loginTime: result.loginTime,
+        ...metadata,
+      });
+    } catch {
+      console.warn('Login notification delivery failed');
+    }
+    return result.tokens;
   }
 
   /** Rotates credentials for an active account and session. */
@@ -610,7 +833,14 @@ export class AuthService extends CoreBaseService {
         429,
         'EMAIL_SEND_LIMITED'
       );
-    if (!(await this.mailService.sendVerificationMail(delivery)))
+    if (
+      !(await this.mailService.sendVerificationMail({
+        ...delivery,
+        subject: 'Confirm your new email',
+        title: 'Verify your new email address',
+        message: 'Enter this code to confirm your new email address.',
+      }))
+    )
       throw new AuthError(
         'Unable to send verification email',
         503,
@@ -689,7 +919,9 @@ export class AuthService extends CoreBaseService {
     if (delivery)
       await this.mailService.sendVerificationMail({
         ...delivery,
-        purpose: 'password-reset',
+        subject: 'Password reset code',
+        title: 'Reset your password',
+        message: 'Enter this code to reset your password.',
       });
   }
 
@@ -913,7 +1145,11 @@ export class AuthService extends CoreBaseService {
   }
 
   public verification = {
-    issue: async (target: VerificationTarget, manager: EntityManager) => {
+    issue: async (
+      target: VerificationTarget,
+      manager: EntityManager,
+      salt = ''
+    ) => {
       const repository = manager.getRepository(
         this.verificationRepository.target
       );
@@ -936,7 +1172,7 @@ export class AuthService extends CoreBaseService {
       let codeDigest: string;
       do {
         code = randomInt(0, 1_000_000).toString().padStart(6, '0');
-        codeDigest = this.digest(target, code);
+        codeDigest = this.digest(target, code + salt);
       } while (codeDigest === previous?.codeDigest);
 
       const challenge =
@@ -968,7 +1204,8 @@ export class AuthService extends CoreBaseService {
     consume: async (
       target: VerificationTarget,
       code: string,
-      manager: EntityManager
+      manager: EntityManager,
+      salt = ''
     ): Promise<boolean> => {
       const repository = manager.getRepository(
         this.verificationRepository.target
@@ -988,7 +1225,7 @@ export class AuthService extends CoreBaseService {
 
       const matches = timingSafeEqual(
         Buffer.from(challenge.codeDigest, 'hex'),
-        Buffer.from(this.digest(target, code), 'hex')
+        Buffer.from(this.digest(target, code + salt), 'hex')
       );
 
       if (matches) {

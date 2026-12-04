@@ -27,6 +27,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   const emailModule = new MailModule({
     dataSource,
     smtp: config.smtp,
+    appName: config.appName,
   });
   const userModule = new UserModule({
     dataSource,

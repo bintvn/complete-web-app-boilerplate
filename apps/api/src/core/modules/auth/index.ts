@@ -9,6 +9,9 @@ import BaseModule from '../../base.module.js';
 import Router from '../../route.js';
 import {
   authAccessTokenSchema,
+  loginChallengeSchema,
+  loginChallengeResponseSchema,
+  verifyLoginSchema,
   authMeSchema,
   authMessageResponseSchema,
   authRefreshTokenSchema,
@@ -52,6 +55,9 @@ export default class AuthModule extends BaseModule {
   public readonly controller: AuthController;
   public readonly router: Router;
   public readonly schema = {
+    loginChallengeSchema,
+    loginChallengeResponseSchema,
+    verifyLoginSchema,
     authMessageResponseSchema,
     authSuccessSchema,
     authTokensSchema,
@@ -137,11 +143,77 @@ export default class AuthModule extends BaseModule {
       protected: false,
     });
     this.router.register({
+      path: '/verify/email/resend',
+      method: 'post',
+      handler: this.controller.resendEmailVerification({
+        input: this.schema.resendEmailVerificationSchema,
+        response: this.schema.authSuccessSchema,
+      }),
+      summary: 'Request verification email or resend',
+      operationId: `auth:resend-verify-email`,
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: this.schema.resendEmailVerificationSchema,
+            },
+          },
+        },
+      },
+      responses: {
+        202: {
+          description: `Request accepted.`,
+          content: {
+            'application/json': {
+              schema: this.schema.authSuccessSchema,
+            },
+          },
+        },
+        404: this.router.errors.notFound,
+        400: this.router.errors.badRequest,
+        413: this.router.errors.payloadTooLarge,
+      },
+      protected: false,
+    });
+    this.router.register({
+      path: '/verify/email',
+      method: 'post',
+      handler: this.controller.verifyEmail({
+        input: this.schema.verifyEmailSchema,
+        response: this.schema.authSuccessSchema,
+      }),
+      summary: 'Verify an email address',
+      operationId: `auth:verify-email`,
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': { schema: this.schema.verifyEmailSchema },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: `Email verified.`,
+          content: {
+            'application/json': {
+              schema: this.schema.authSuccessSchema,
+            },
+          },
+        },
+        404: this.router.errors.notFound,
+        400: this.router.errors.badRequest,
+        413: this.router.errors.payloadTooLarge,
+      },
+      protected: false,
+    });
+    this.router.register({
       path: '/sign-in',
       method: 'post',
       handler: this.controller.signin({
         input: this.schema.signInSchema,
-        response: this.schema.authAccessTokenSchema,
+        response: this.schema.loginChallengeResponseSchema,
       }),
       summary: 'Sign in',
       operationId: `auth:sign-in`,
@@ -153,10 +225,10 @@ export default class AuthModule extends BaseModule {
       },
       responses: {
         200: {
-          description: `Access token; refresh token is set in a cookie.`,
+          description: `Login challenge; OTP sent by email.`,
           content: {
             'application/json': {
-              schema: this.schema.authAccessTokenSchema,
+              schema: this.schema.loginChallengeResponseSchema,
             },
           },
         },
@@ -164,6 +236,66 @@ export default class AuthModule extends BaseModule {
         401: this.router.errors.unauthorized,
         400: this.router.errors.badRequest,
         413: this.router.errors.payloadTooLarge,
+      },
+      protected: false,
+    });
+    this.router.register({
+      path: '/sign-in/verify',
+      method: 'post',
+      handler: this.controller.verifyLogin({
+        input: this.schema.verifyLoginSchema,
+        response: this.schema.authAccessTokenSchema,
+      }),
+      summary: 'Verify sign-in OTP',
+      operationId: 'auth:verify-login',
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': { schema: this.schema.verifyLoginSchema },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Access token; refresh token is set in a cookie.',
+          content: {
+            'application/json': { schema: this.schema.authAccessTokenSchema },
+          },
+        },
+        400: this.router.errors.badRequest,
+        401: this.router.errors.unauthorized,
+      },
+      protected: false,
+    });
+    this.router.register({
+      path: '/sign-in/resend',
+      method: 'post',
+      handler: this.controller.resendLogin({
+        input: this.schema.loginChallengeSchema,
+        response: this.schema.loginChallengeResponseSchema,
+      }),
+      summary: 'Resend sign-in OTP',
+      operationId: 'auth:resend-login',
+      request: {
+        body: {
+          required: true,
+          content: {
+            'application/json': { schema: this.schema.loginChallengeSchema },
+          },
+        },
+      },
+      responses: {
+        200: {
+          description: 'Updated login challenge.',
+          content: {
+            'application/json': {
+              schema: this.schema.loginChallengeResponseSchema,
+            },
+          },
+        },
+        400: this.router.errors.badRequest,
+        401: this.router.errors.unauthorized,
       },
       protected: false,
     });
@@ -228,72 +360,7 @@ export default class AuthModule extends BaseModule {
       },
       protected: true,
     });
-    this.router.register({
-      path: '/verify/email',
-      method: 'post',
-      handler: this.controller.verifyEmail({
-        input: this.schema.verifyEmailSchema,
-        response: this.schema.authSuccessSchema,
-      }),
-      summary: 'Verify an email address',
-      operationId: `auth:verify-email`,
-      request: {
-        body: {
-          required: true,
-          content: {
-            'application/json': { schema: this.schema.verifyEmailSchema },
-          },
-        },
-      },
-      responses: {
-        200: {
-          description: `Email verified.`,
-          content: {
-            'application/json': {
-              schema: this.schema.authSuccessSchema,
-            },
-          },
-        },
-        404: this.router.errors.notFound,
-        400: this.router.errors.badRequest,
-        413: this.router.errors.payloadTooLarge,
-      },
-      protected: false,
-    });
-    this.router.register({
-      path: '/verify/email/resend',
-      method: 'post',
-      handler: this.controller.resendEmailVerification({
-        input: this.schema.resendEmailVerificationSchema,
-        response: this.schema.authSuccessSchema,
-      }),
-      summary: 'Request another verification email',
-      operationId: `auth:resend-verify-email`,
-      request: {
-        body: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: this.schema.resendEmailVerificationSchema,
-            },
-          },
-        },
-      },
-      responses: {
-        202: {
-          description: `Request accepted.`,
-          content: {
-            'application/json': {
-              schema: this.schema.authSuccessSchema,
-            },
-          },
-        },
-        404: this.router.errors.notFound,
-        400: this.router.errors.badRequest,
-        413: this.router.errors.payloadTooLarge,
-      },
-      protected: false,
-    });
+
     this.router.register({
       path: '/password-reset/request',
       method: 'post',

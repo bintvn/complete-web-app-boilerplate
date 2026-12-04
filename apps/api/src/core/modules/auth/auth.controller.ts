@@ -5,6 +5,8 @@ import { AuthError, ForbiddenError } from '../../errors.js';
 import { toResponse } from '../../response-serializer.js';
 import {
   type ClientMetadata,
+  type LoginChallenge,
+  type VerifyLoginInput,
   type SignInInput,
   type RefreshInput,
   type RegisterInput,
@@ -57,7 +59,7 @@ export class AuthController extends BaseController {
 
   public signin = (schema: {
     input: z.ZodType<SignInInput>;
-    response: z.ZodType<AuthAccessToken>;
+    response: z.ZodType<LoginChallenge>;
   }) => {
     return async (req: Request, res: Response): Promise<void> => {
       const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
@@ -70,10 +72,7 @@ export class AuthController extends BaseController {
         parsed.email,
         async () => {
           try {
-            const tokens = await this.authService.signin(
-              parsed,
-              this.extractMetadata(req)
-            );
+            const tokens = await this.authService.signin(parsed);
             this.signInRateLimiter.reset(ip, parsed.email);
             return tokens;
           } catch (error) {
@@ -88,21 +87,52 @@ export class AuthController extends BaseController {
         }
       );
 
-      const accessToken: AuthAccessToken = {
-        accessToken: result.accessToken,
-        accessTokenExpiresIn: result.accessTokenExpiresIn,
-      };
-
-      const refreshToken: AuthRefreshToken = {
-        refreshToken: result.refreshToken,
-        refreshTokenExpiresIn: result.refreshTokenExpiresIn,
-      };
-
-      this.setRefreshCookie(res, refreshToken);
-
-      res.status(200).json(toResponse(schema.response, accessToken));
+      res.status(200).json(toResponse(schema.response, result));
     };
   };
+
+  public resendLogin =
+    (schema: {
+      input: z.ZodType<LoginChallenge>;
+      response: z.ZodType<LoginChallenge>;
+    }) =>
+    async (req: Request, res: Response): Promise<void> => {
+      this.checkOrigin(req, res, false);
+      this.signInRateLimiter.checkIp(
+        req.ip ?? req.socket.remoteAddress ?? 'unknown'
+      );
+      const { challenge } = schema.input.parse(req.body);
+      const result = await this.authService.resendLogin(challenge);
+      res.status(200).json(toResponse(schema.response, result));
+    };
+
+  public verifyLogin =
+    (schema: {
+      input: z.ZodType<VerifyLoginInput>;
+      response: z.ZodType<AuthAccessToken>;
+    }) =>
+    async (req: Request, res: Response): Promise<void> => {
+      this.checkOrigin(req, res, false);
+      this.signInRateLimiter.checkIp(
+        req.ip ?? req.socket.remoteAddress ?? 'unknown'
+      );
+      const { challenge, code } = schema.input.parse(req.body);
+      const result = await this.authService.verifyLogin(
+        challenge,
+        code,
+        this.extractMetadata(req)
+      );
+      this.setRefreshCookie(res, {
+        refreshToken: result.refreshToken,
+        refreshTokenExpiresIn: result.refreshTokenExpiresIn,
+      });
+      res.status(200).json(
+        toResponse(schema.response, {
+          accessToken: result.accessToken,
+          accessTokenExpiresIn: result.accessTokenExpiresIn,
+        })
+      );
+    };
 
   public refresh = (schema: {
     input: z.ZodType<RefreshInput>;

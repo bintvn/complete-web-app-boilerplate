@@ -15,33 +15,27 @@ interface VerificationCodeEmailProps {
   validationCode: string;
   appName?: string;
   expiryMinutes: number;
-  purpose?: 'verification' | 'password-reset';
+  subject?: string;
+  title?: string;
+  message?: string;
 }
 
 export const VerificationCodeEmail = ({
   validationCode = '482910',
   appName = 'App',
   expiryMinutes = 10,
-  purpose = 'verification',
+  subject = 'Your verification code',
+  title = 'Verify your email address',
+  message = 'Enter the following code to continue.',
 }: VerificationCodeEmailProps) => (
   <Html>
     <Head />
-    <Preview>
-      Your {appName} verification code is {validationCode}
-    </Preview>
+    <Preview>{subject}</Preview>
     <Body style={main}>
       <Container style={container}>
-        <Heading style={h1}>
-          {purpose === 'password-reset'
-            ? 'Reset your password'
-            : 'Verify your email address'}
-        </Heading>
+        <Heading style={h1}>{title}</Heading>
         <Text style={text}>
-          {purpose === 'password-reset'
-            ? 'Enter the following code to reset the password for your '
-            : 'Enter the following verification code to finish setting up your '}
-          <strong>{appName}</strong> account. This code will expire in{' '}
-          {expiryMinutes} minutes.
+          {message} This code will expire in {expiryMinutes} minutes.
         </Text>
 
         <Section style={codeBox}>

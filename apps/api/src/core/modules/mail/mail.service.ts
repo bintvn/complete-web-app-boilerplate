@@ -9,6 +9,7 @@ import {
 import { MailStatus, type MailEntity } from './entities/mail.entity.js';
 import {
   renderEmail,
+  LoginNotificationEmail,
   VerificationCodeEmail,
   WelcomeEmail,
 } from '@complete-web-app-boilerplate/email-template';
@@ -18,7 +19,10 @@ export type SendVerificationMailParams = {
   email: string;
   code: string;
   expiresInMinutes: number;
-  purpose?: 'verification' | 'password-reset';
+  appName?: string;
+  subject?: string;
+  title?: string;
+  message?: string;
 };
 
 export type SendWelcomeMailParams = {
@@ -32,7 +36,8 @@ export default class MailService extends BaseService<MailEntity> {
 
   constructor(
     repository: Repository<MailEntity>,
-    private readonly config: MailModule['options']['smtp']
+    private readonly config: MailModule['options']['smtp'],
+    private readonly appName = 'App'
   ) {
     super(repository);
 
@@ -57,7 +62,7 @@ export default class MailService extends BaseService<MailEntity> {
     const subject = 'Welcome to the app';
     const text = `Welcome ${userName}!`;
     const html = await renderEmail(WelcomeEmail, {
-      appName: 'App',
+      appName: this.appName,
       userName,
     });
     let sent = false;
@@ -101,23 +106,25 @@ export default class MailService extends BaseService<MailEntity> {
     email,
     code,
     expiresInMinutes,
-    purpose = 'verification',
+    appName = this.appName,
+    subject = 'Mail verification code',
+    title = 'Verify your email address',
+    message = 'Enter the following code to verify your email address.',
   }: SendVerificationMailParams): Promise<boolean> {
     const { fromEmail } = this.config;
 
     if (!this.isSMTPConfigured()) return false;
 
-    const subject =
-      purpose === 'password-reset'
-        ? 'Password reset code'
-        : 'Mail verification code';
     let sent = false;
 
-    const text = `Your verification code is ${code}. It expires in ${String(expiresInMinutes)} minutes.`;
+    const text = `${message} Code: ${code}. It expires in ${String(expiresInMinutes)} minutes.`;
     const html = await renderEmail(VerificationCodeEmail, {
+      appName,
       validationCode: code,
       expiryMinutes: expiresInMinutes,
-      purpose,
+      subject,
+      title,
+      message,
     });
 
     try {
@@ -138,16 +145,22 @@ export default class MailService extends BaseService<MailEntity> {
     try {
       const now = new Date();
       const maskedCode = '******';
+      const maskedSubject = subject.replaceAll(code, maskedCode);
+      const maskedTitle = title.replaceAll(code, maskedCode);
+      const maskedMessage = message.replaceAll(code, maskedCode);
       const maskedHtml = await renderEmail(VerificationCodeEmail, {
+        appName,
         validationCode: maskedCode,
         expiryMinutes: expiresInMinutes,
-        purpose,
+        subject: maskedSubject,
+        title: maskedTitle,
+        message: maskedMessage,
       });
       await this.create({
         from: fromEmail,
         to: email,
-        subject,
-        text: `Your verification code is ${maskedCode}. It expires in ${String(expiresInMinutes)} minutes.`,
+        subject: maskedSubject,
+        text: `${maskedMessage} Code: ${maskedCode}. It expires in ${String(expiresInMinutes)} minutes.`,
         html: maskedHtml,
         status: sent ? MailStatus.SENT : MailStatus.FAILED,
         sentAt: sent ? now : null,
@@ -157,6 +170,53 @@ export default class MailService extends BaseService<MailEntity> {
       console.error('Could not record verification mail delivery metadata');
     }
 
+    return sent;
+  }
+
+  public async sendLoginNotification(params: {
+    email: string;
+    loginTime: Date;
+    ipAddress?: string | null;
+    userAgent?: string | null;
+  }): Promise<boolean> {
+    if (!this.isSMTPConfigured()) return false;
+    const subject = 'New sign-in to your account';
+    const details = {
+      appName: this.appName,
+      loginTime: params.loginTime.toISOString(),
+      ipAddress: params.ipAddress || 'Unknown',
+      userAgent: params.userAgent || 'Unknown',
+    };
+    const text = `Your account was signed in successfully. Time (UTC): ${details.loginTime}. IP address: ${details.ipAddress}. Device: ${details.userAgent}. If you do not recognize this sign-in, change your password and revoke unfamiliar sessions.`;
+    const html = await renderEmail(LoginNotificationEmail, details);
+    let sent = false;
+    try {
+      const result = await this.transporter.sendMail({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+      });
+      sent = result.accepted.length > 0;
+    } catch {
+      console.warn('Login notification delivery failed');
+    }
+    try {
+      const now = new Date();
+      await this.create({
+        from: this.config.fromEmail,
+        to: params.email,
+        subject,
+        text,
+        html,
+        status: sent ? MailStatus.SENT : MailStatus.FAILED,
+        sentAt: sent ? now : null,
+        failedAt: sent ? null : now,
+      });
+    } catch {
+      console.error('Could not record login notification delivery');
+    }
     return sent;
   }
 

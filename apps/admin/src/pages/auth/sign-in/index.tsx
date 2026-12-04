@@ -11,15 +11,18 @@ import {
 } from '@complete-web-app-boilerplate/ui/components/card';
 import { Label } from '@complete-web-app-boilerplate/ui/components/label';
 import { Input } from '@complete-web-app-boilerplate/ui/components/input';
+import { InputOTPWithSeparator } from '@/components/InputOTPWithSeparator';
 import { Button } from '@complete-web-app-boilerplate/ui/components/button';
 
 export default function SignInPage() {
-  const { signIn, resendVerification } = useAuth();
+  const { signIn, verifyLogin, resendLogin, resendVerification } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,11 +45,14 @@ export default function SignInPage() {
     setNeedsVerification(false);
 
     try {
-      setNotice('Please wait...');
-      await signIn({ email, password }).then(() => {
-        setNotice(null);
-        setNotice('Successfully signed in!');
-      });
+      if (!challenge) {
+        const result = await signIn({ email, password });
+        setChallenge(result.challenge);
+        setPassword('');
+        setNotice('A sign-in code has been sent to your email.');
+        return;
+      }
+      await verifyLogin(challenge, code);
       const from = location.state?.from;
       const safeFrom =
         typeof from === 'string' &&
@@ -80,6 +86,24 @@ export default function SignInPage() {
       setError('Unknown error');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleResendLogin() {
+    if (!challenge) return;
+    setResending(true);
+    setError(null);
+    try {
+      const result = await resendLogin(challenge);
+      setChallenge(result.challenge);
+      setCode('');
+      setNotice('A new sign-in code has been sent.');
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'Unable to resend code'
+      );
+    } finally {
+      setResending(false);
     }
   }
 
@@ -141,43 +165,94 @@ export default function SignInPage() {
               {(notice || sessionNotice) && (
                 <Message tone="success">{notice ?? sessionNotice}</Message>
               )}
-              <div className="grid gap-3">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  disabled={submitting}
-                  onChange={(event) => setEmail(event.target.value)}
-                  autoComplete="email"
-                  placeholder="name@email.com"
-                  required
-                />
-              </div>
-              <div className="grid gap-3">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    to="/auth/forgot-password"
-                    className="ml-auto text-sm underline-offset-2 hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
+              {!challenge && (
+                <>
+                  <div className="grid gap-3">
+                    <Label htmlFor="email">Email</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={email}
+                      disabled={submitting}
+                      onChange={(event) => setEmail(event.target.value)}
+                      autoComplete="email"
+                      placeholder="name@email.com"
+                      required
+                    />
+                  </div>
+                  <div className="grid gap-3">
+                    <div className="flex items-center">
+                      <Label htmlFor="password">Password</Label>
+                      <Link
+                        to="/auth/forgot-password"
+                        className="ml-auto text-sm underline-offset-2 hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
+                    <Input
+                      id="password"
+                      type="password"
+                      value={password}
+                      disabled={submitting}
+                      placeholder="Password"
+                      onChange={(event) => setPassword(event.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
+                  </div>
+                </>
+              )}
+              {challenge && (
+                <div className="grid gap-3">
+                  <Label htmlFor="login-code">Email code</Label>
+                  <InputOTPWithSeparator
+                    id="login-code"
+                    value={code}
+                    onChange={setCode}
+                    disabled={submitting}
+                    autoComplete="one-time-code"
+                  />
                 </div>
-                <Input
-                  id="password"
-                  type="password"
-                  value={password}
-                  disabled={submitting}
-                  placeholder="Password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  autoComplete="current-password"
-                  required
-                />
-              </div>
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? 'Signing in...' : 'Sign In'}
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={
+                  submitting || (challenge !== null && code.length !== 6)
+                }
+              >
+                {submitting
+                  ? 'Signing in...'
+                  : challenge
+                    ? 'Verify and sign in'
+                    : 'Sign In'}
               </Button>
+              {challenge && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={resending || submitting}
+                    onClick={handleResendLogin}
+                  >
+                    {resending ? 'Sending...' : 'Resend code'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={submitting}
+                    onClick={() => {
+                      setChallenge(null);
+                      setCode('');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                  >
+                    Back
+                  </Button>
+                </>
+              )}
               {needsVerification && (
                 <Button
                   type="button"

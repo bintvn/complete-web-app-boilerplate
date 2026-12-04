@@ -200,6 +200,8 @@ export function isAppError(error: unknown): error is AppError {
 }
 
 export type AuthErrorCode =
+  | 'LOGIN_CHALLENGE_INVALID'
+  | 'LOGIN_CODE_INVALID'
   | 'INVALID_CREDENTIALS'
   | 'EMAIL_ALREADY_EXISTS'
   | 'EMAIL_NOT_VERIFIED'

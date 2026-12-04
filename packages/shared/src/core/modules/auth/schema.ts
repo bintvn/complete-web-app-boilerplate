@@ -20,6 +20,17 @@ export const signInSchema = z.object({
   password,
 });
 
+export const loginChallengeSchema = z.object({ challenge: z.string() });
+export const loginChallengeResponseSchema = loginChallengeSchema;
+export const verifyLoginSchema = loginChallengeSchema.extend({
+  code: z
+    .string()
+    .length(6)
+    .regex(/^[0-9]+$/),
+});
+export type LoginChallenge = z.infer<typeof loginChallengeSchema>;
+export type VerifyLoginInput = z.infer<typeof verifyLoginSchema>;
+
 export const resendEmailVerificationSchema = z.object({
   email: z.string().trim().pipe(z.email().max(255)),
 });

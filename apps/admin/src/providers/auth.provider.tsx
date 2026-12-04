@@ -9,6 +9,8 @@ import {
   authResendVerifyEmail,
   authSession,
   authSignIn,
+  authVerifyLogin,
+  authResendLogin,
   authSignOut,
   authSignUp,
   authVerifyEmail,
@@ -64,6 +66,8 @@ client.interceptors.response.use(async (response, request) => {
   const publicAuth = [
     '/auth/refresh',
     '/auth/sign-in',
+    '/auth/sign-in/verify',
+    '/auth/sign-in/resend',
     '/auth/sign-up',
     '/auth/verify/email',
     '/auth/verify/email/resend',
@@ -130,7 +134,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     session,
     async signIn(input) {
-      const result = check(await authSignIn({ body: input }));
+      return check(await authSignIn({ body: input }));
+    },
+    async resendLogin(challenge) {
+      return check(await authResendLogin({ body: { challenge } }));
+    },
+    async verifyLogin(challenge, code) {
+      const result = check(
+        await authVerifyLogin({ body: { challenge, code } })
+      );
       accessToken = result.accessToken;
       try {
         const [me, currentSession] = await Promise.all([
