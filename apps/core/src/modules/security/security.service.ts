@@ -10,6 +10,11 @@ import { BlockedIPStatus } from './entities/index.js';
 import { BaseService } from '../../base.service.js';
 import { AppError, NotFoundError } from '../../errors.js';
 import type { DataSource } from 'typeorm/browser';
+import type { AppConfig } from '../../types/app.types.js';
+
+export type SecurityServiceOptions = {
+  appConfig: AppConfig;
+};
 
 export default class SecurityService extends BaseService {
   readonly name = 'security';
@@ -19,8 +24,9 @@ export default class SecurityService extends BaseService {
 
   constructor(
     protected readonly dataSource: DataSource,
-    readonly repository: Repository<AllowedOriginEntity>,
-    protected readonly blockedIPRepository: Repository<BlockedIPEntity>
+    private readonly options: SecurityServiceOptions,
+    private readonly repository: Repository<AllowedOriginEntity>,
+    private readonly blockedIPRepository: Repository<BlockedIPEntity>
   ) {
     super(dataSource);
   }
@@ -99,6 +105,26 @@ export default class SecurityService extends BaseService {
           return result;
         }, manager);
       }),
+    seed: (manager?: EntityManager) => {
+      return this.withTransaction(async (manager) => {
+        const allowedOriginRepository = this.resolveRepository(
+          this.repository,
+          manager
+        );
+
+        const originExists = await allowedOriginRepository.findOneBy({
+          origin: this.options.appConfig.baseUrl,
+        });
+
+        if (!originExists)
+          await allowedOriginRepository.save(
+            allowedOriginRepository.create({
+              origin: this.options.appConfig.baseUrl,
+              allowed: true,
+            })
+          );
+      }, manager);
+    },
   };
 
   blockedIP = {

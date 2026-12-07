@@ -1,10 +1,6 @@
 import type { CorsOptions } from 'cors';
 import type { MailModuleOptions } from '../modules/mail/index.js';
 
-export type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
-};
-
 export interface AppConfig {
   /**
    * Returns true if the app is running in development mode.
@@ -28,6 +24,12 @@ export interface AppConfig {
     port: number;
     trustedProxies: string[];
   };
+  /**
+   * URL for this endpoint
+   * @type {string}
+   * @default http://localhost:3000
+   */
+  baseUrl: string;
   cors?: CorsOptions;
   apiKeyRateLimit: {
     ipMax: number;
@@ -191,5 +193,3 @@ export interface AppConfig {
   };
   smtp: MailModuleOptions['smtp'];
 }
-
-export type ConfigCallback = (config: AppConfig) => DeepPartial<AppConfig>;

@@ -29,8 +29,8 @@ export default function createPostRouter({
     handler: controller.getAll({
       response: z.array(schemas.postBaseSchema),
     }),
-    summary: `Get all ${name}s.`,
-    operationId: `list:${name}`,
+    summary: `Get all Posts.`,
+    operationId: `list:posts`,
     responses: {
       200: {
         description: `Get all ${name}s.`,
@@ -52,14 +52,14 @@ export default function createPostRouter({
     handler: controller.get({
       response: schemas.postSchema,
     }),
-    summary: `Get details of a ${name}.`,
-    operationId: `detail:${name}`,
+    summary: `Get details of a Post.`,
+    operationId: `detail:post`,
     request: { params: id },
     protected: true,
     auth: ['session', 'api-key'],
     responses: {
       200: {
-        description: `Get details of a ${name}.`,
+        description: `Get details of a Post.`,
         content: {
           'application/json': {
             schema: schemas.postSchema,
@@ -78,8 +78,8 @@ export default function createPostRouter({
       input: schemas.createPostSchema,
       response: schemas.postSchema,
     }),
-    summary: `Create ${name}.`,
-    operationId: `create:${name}`,
+    summary: `Create Post.`,
+    operationId: `create:post`,
     request: {
       body: {
         required: true,
@@ -92,7 +92,7 @@ export default function createPostRouter({
     },
     responses: {
       201: {
-        description: `Details of a ${name} created.`,
+        description: `Details of a Post created.`,
         content: {
           'application/json': {
             schema: schemas.postSchema,
@@ -108,8 +108,8 @@ export default function createPostRouter({
   router.register({
     path: '/:id',
     method: 'patch',
-    summary: `Update ${name}.`,
-    operationId: `update:${name}`,
+    summary: `Update Post.`,
+    operationId: `update:post`,
     request: {
       params: id,
       body: {
@@ -136,8 +136,8 @@ export default function createPostRouter({
   router.register({
     path: '/:id',
     method: 'delete',
-    summary: `Delete ${name}.`,
-    operationId: `delete:${name}`,
+    summary: `Delete Post.`,
+    operationId: `delete:post`,
     request: {
       params: id,
     },

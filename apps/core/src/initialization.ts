@@ -1,6 +1,6 @@
+import './utils/load-env.util.js';
 import 'reflect-metadata';
 import { database, registerModuleEntities } from './db.js';
-import createCoreContainer from './bootstrap.js';
 import createRedisClient from './redis.js';
 import HTTPServer, { HTTPServerStartUpFailed } from './http-server.js';
 import packageJson from '../../../package.json' with { type: 'json' };
@@ -12,14 +12,17 @@ import type SecurityModule from './modules/security/index.js';
 import type AccessControlModule from './modules/access-control/index.js';
 import type AuthModule from './modules/auth/index.js';
 import type APIModule from './modules/api/index.js';
+import path from 'path';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import createCoreContainer from './bootstrap.js';
 
 export type AppOptions = {
-  appConfig: AppConfig;
-  modules: Record<string, BaseModule>;
   dataSource: DataSource;
 };
 
 class App {
+  private appConfig: AppConfig;
   private readonly redisClient: ReturnType<typeof createRedisClient>;
   private _isShuttingDown = false;
   private _initialized = false;
@@ -29,16 +32,26 @@ class App {
   private readonly apiModule?: APIModule;
   private readonly accessControlModule?: AccessControlModule;
 
-  constructor(private readonly options: AppOptions) {
-    this.dataSource = this.options.dataSource;
-    this.modules = options.modules;
-    this.redisClient = createRedisClient(this.options.appConfig.redis);
+  constructor() {
+    this.appConfig = this.readUserConfig();
+    this.dataSource = database(this.appConfig.database);
+    this.redisClient = createRedisClient(this.appConfig.redis);
+    const createUserContainer = this.readUserContainer();
+    this.modules = {
+      ...createCoreContainer(this.appConfig, this.dataSource),
+      ...createUserContainer(this.dataSource),
+    };
+
+    registerModuleEntities({
+      dataSource: this.dataSource,
+      modules: this.modules,
+    });
 
     const missingSecrets = [
-      ['JWT_ACCESS_SECRET', this.options.appConfig.auth.accessSecret],
-      ['JWT_REFRESH_SECRET', this.options.appConfig.auth.refreshSecret],
-      ['OTP_SECRET', this.options.appConfig.auth.verification.otpSecret],
-      ['COOKIE_SECRET', this.options.appConfig.auth.cookie.secret],
+      ['JWT_ACCESS_SECRET', this.appConfig.auth.accessSecret],
+      ['JWT_REFRESH_SECRET', this.appConfig.auth.refreshSecret],
+      ['OTP_SECRET', this.appConfig.auth.verification.otpSecret],
+      ['COOKIE_SECRET', this.appConfig.auth.cookie.secret],
     ]
       .filter(([, value]) => !value?.trim())
       .map(([name]) => name);
@@ -80,7 +93,7 @@ class App {
         await this.dataSource.initialize();
         console.log('Database connected');
 
-        if (this.options.appConfig.dev) {
+        if (this.appConfig.dev) {
           console.log('Synchronizing database...');
           await this.dataSource.synchronize();
           console.log('Database synchronized');
@@ -117,11 +130,11 @@ class App {
       }
 
       const httpServer = new HTTPServer({
-        cors: this.options.appConfig.cors,
-        port: this.options.appConfig.server.port,
-        cookiesOptions: this.options.appConfig.auth.cookie,
-        host: this.options.appConfig.server.host,
-        trustedProxies: this.options.appConfig.server.trustedProxies,
+        cors: this.appConfig.cors,
+        port: this.appConfig.server.port,
+        cookiesOptions: this.appConfig.auth.cookie,
+        host: this.appConfig.server.host,
+        trustedProxies: this.appConfig.server.trustedProxies,
         accessControlModule: this.accessControlModule,
         securityModule,
         authModule,
@@ -129,7 +142,7 @@ class App {
         openapiGenerateDocumentConfig: {
           openapi: '3.1.1',
           info: {
-            title: this.options.appConfig.appName,
+            title: this.appConfig.appName,
             version: packageJson.version,
           },
           servers: [{ url: '/' }],
@@ -179,7 +192,7 @@ class App {
       await this.closeHttpServer();
       this.apiModule?.close();
 
-      if (this.options.appConfig.redis.enable) {
+      if (this.appConfig.redis.enable) {
         this.redisClient.destroy();
       }
 
@@ -196,6 +209,66 @@ class App {
     }
   }
 
+  public readUserConfig(): AppConfig {
+    const userConfigPath =
+      process.env.NODE_ENV === 'development'
+        ? path.join(process.cwd(), 'src', 'config.ts')
+        : path.join(process.cwd(), 'dist', 'config.js');
+
+    if (!fs.existsSync(userConfigPath)) {
+      throw new Error(`User config ${userConfigPath} is not found!`);
+    }
+
+    const require = createRequire(import.meta.url);
+    const imported: unknown = require(userConfigPath);
+
+    if (typeof imported === 'object' && imported !== null) {
+      if (
+        'default' in imported &&
+        typeof imported.default === 'object' &&
+        imported.default !== null
+      ) {
+        return imported.default as AppConfig;
+      }
+
+      if (Object.keys(imported).length > 0) {
+        return imported as AppConfig;
+      }
+    }
+
+    throw new Error(
+      `User config ${userConfigPath} must have a valid default export`
+    );
+  }
+
+  public readUserContainer(): (
+    dataSource: DataSource
+  ) => Record<string, BaseModule> {
+    const userContainerPath =
+      process.env.NODE_ENV === 'development'
+        ? path.join(process.cwd(), 'src', 'bootstrap.ts')
+        : path.join(process.cwd(), 'dist', 'bootstrap.js');
+
+    if (!fs.existsSync(userContainerPath)) {
+      throw new Error(`User container ${userContainerPath} is not found!`);
+    }
+
+    const require = createRequire(import.meta.url);
+    const imported: unknown = require(userContainerPath);
+
+    if (typeof imported === 'object' && imported !== null) {
+      if ('default' in imported && typeof imported.default === 'function') {
+        return imported.default as (
+          dataSource: DataSource
+        ) => Record<string, BaseModule>;
+      }
+    }
+
+    throw new Error(
+      `User container ${userContainerPath} must have a valid default export`
+    );
+  }
+
   private async handleStartupFailure(error: unknown) {
     this.apiModule?.close();
 
@@ -209,7 +282,7 @@ class App {
 
     console.error(
       'Server startup failed:',
-      this.options.appConfig.dev ? error : errorMessage
+      this.appConfig.dev ? error : errorMessage
     );
 
     try {
@@ -225,23 +298,8 @@ class App {
   }
 }
 
-export const app = (
-  appConfig: AppConfig,
-  modules: Record<string, BaseModule>
-) => {
-  const dataSource = database(appConfig.database);
-
-  const coreContainer = createCoreContainer(appConfig, dataSource);
-
-  modules = { ...coreContainer, ...modules };
-
-  registerModuleEntities({ dataSource, modules });
-
-  const app = new App({
-    appConfig,
-    modules,
-    dataSource,
-  });
+export const app = () => {
+  const app = new App();
 
   process.on('SIGINT', () => {
     void app.shutdown('SIGINT');

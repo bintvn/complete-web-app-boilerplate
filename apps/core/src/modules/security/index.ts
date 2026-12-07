@@ -1,4 +1,4 @@
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import SecurityService from './security.service.js';
 import SecurityController from './security.controller.js';
 import ModuleBase from '../../base.module.js';
@@ -17,9 +17,11 @@ import {
 } from '@complete-web-app-boilerplate/shared/core/modules/security';
 import { AllowedOriginEntity, BlockedIPEntity } from './entities/index.js';
 import Router from '../../router.js';
+import type { AppConfig } from '../../types/app.types.js';
 
 export interface SecurityModuleOptions {
   dataSource: DataSource;
+  appConfig: AppConfig;
 }
 
 export default class SecurityModule extends ModuleBase {
@@ -50,6 +52,9 @@ export default class SecurityModule extends ModuleBase {
 
     this.service = new SecurityService(
       options.dataSource,
+      {
+        appConfig: options.appConfig,
+      },
       options.dataSource.getRepository(this.entities.AllowedOriginEntity),
       options.dataSource.getRepository(this.entities.BlockedIPEntity)
     );
@@ -365,5 +370,9 @@ export default class SecurityModule extends ModuleBase {
       protected: true,
       documented: true,
     });
+  }
+
+  protected async initialize(manager?: EntityManager): Promise<void> {
+    await this.service.allowedOrigin.seed(manager);
   }
 }

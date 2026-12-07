@@ -1,4 +1,4 @@
-if (!process.env.LISTEN_PORT || process.env.LISTEN_HOST) {
+if (!process.env.LISTEN_PORT || !process.env.LISTEN_HOST) {
   try {
     if (process.env.NODE_ENV === 'development') {
       process.loadEnvFile('.env.development');

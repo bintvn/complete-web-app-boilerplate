@@ -1,9 +1,5 @@
-import app, { database } from '@complete-web-app-boilerplate/core';
-import config from './config.js';
-import createAppContainer from './bootstrap.js';
+import app from '@complete-web-app-boilerplate/core';
 
-const dataSource = database(config.database);
-const container = createAppContainer(dataSource);
-const server = app(config, container);
+const server = app();
 
 server.initialize().catch(console.error);

@@ -45,6 +45,7 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
   });
   const securityModule = new SecurityModule({
     dataSource,
+    appConfig: config,
   });
   const apiModule = new APIModule(
     dataSource,
