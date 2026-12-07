@@ -1,6 +1,6 @@
-import { appConfig } from './core/app-config.js';
+import { appConfig } from '@complete-web-app-boilerplate/core';
 
-export default appConfig(() => {
+const config = appConfig(() => {
   return {
     appName: process.env.APP_NAME,
     apiKeyRateLimit: {
@@ -96,3 +96,5 @@ export default appConfig(() => {
     },
   };
 });
+
+export default config;

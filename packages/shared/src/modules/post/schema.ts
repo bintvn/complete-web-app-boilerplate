@@ -36,6 +36,7 @@ export const createPostSchema = z.strictObject({
   slug: postBaseSchema.shape.title,
   content: postBaseSchema.shape.content,
   categories: z.array(z.uuid()).optional(),
+  userId: z.uuid().nullable().optional(),
 });
 export const updatePostSchema = createPostSchema.partial();
 export type CreatePostInput = z.infer<typeof createPostSchema>;
