@@ -77,7 +77,7 @@ export default class APIModule extends BaseModule {
       this.createLimiter,
       adminRoleSlug
     );
-    this.router = new Router({ name: this.name, routePath: this.routePath });
+    this.router = new Router({ name: 'API', routePath: this.routePath });
     const params = z.object({ id: z.uuid() });
     const json = (schema: z.ZodType) => ({ 'application/json': { schema } });
     this.router.register({

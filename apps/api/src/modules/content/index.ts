@@ -78,7 +78,7 @@ export default class ContentModule extends BaseModule {
     };
 
     this.router = createPostRouter({
-      name: this.name,
+      name: 'post',
       routePath: '/posts',
       controller: this.controller,
       schemas: this.schemas,
