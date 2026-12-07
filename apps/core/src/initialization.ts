@@ -233,7 +233,7 @@ export const app = (
 
   const coreContainer = createCoreContainer(appConfig, dataSource);
 
-  modules = { ...modules, ...coreContainer };
+  modules = { ...coreContainer, ...modules };
 
   registerModuleEntities({ dataSource, modules });
 

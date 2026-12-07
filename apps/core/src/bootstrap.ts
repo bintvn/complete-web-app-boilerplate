@@ -55,9 +55,9 @@ const createCoreContainer = (config: AppConfig, dataSource: DataSource) => {
 
   return {
     indexModule,
+    authModule,
     roleModule,
     accessControlModule,
-    authModule,
     emailModule,
     userModule,
     securityModule,
