@@ -3,23 +3,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export async function generateOpenapiDocument() {
-  const server = app();
+  const server = app({ useCompiledFiles: true });
+  await server.initialize();
 
   try {
-    await server.initialize();
-
-    if (server.generateOpenapiDocument) {
-      const openApiDocument = server.generateOpenapiDocument();
-      const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
-
-      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-      fs.writeFileSync(outputPath, JSON.stringify(openApiDocument), 'utf-8');
-
-      console.log(`✅ ${outputPath}`);
+    if (!server.generateOpenapiDocument) {
+      throw new Error('OpenAPI document generator is not initialized');
     }
+
+    const openApiDocument = server.generateOpenapiDocument();
+    const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
+
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.writeFileSync(outputPath, JSON.stringify(openApiDocument), 'utf-8');
+
+    console.log(`✅ ${outputPath}`);
   } finally {
-    await server.shutdown('SIGINT');
+    await server.shutdown('SIGINT', { exitProcess: false });
   }
 }
 
-generateOpenapiDocument().catch(console.error);
+generateOpenapiDocument().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

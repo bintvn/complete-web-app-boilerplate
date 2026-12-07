@@ -33,7 +33,9 @@ class App {
   private readonly accessControlModule?: AccessControlModule;
   public generateOpenapiDocument?: HTTPServer['generateDocument'];
 
-  constructor() {
+  constructor(
+    private readonly useCompiledFiles = process.env.NODE_ENV !== 'development'
+  ) {
     this.appConfig = this.readUserConfig();
     this.dataSource = database(this.appConfig.database);
     this.redisClient = createRedisClient(this.appConfig.redis);
@@ -150,7 +152,8 @@ class App {
         },
       });
 
-      this.generateOpenapiDocument = httpServer.generateDocument.bind(this);
+      this.generateOpenapiDocument =
+        httpServer.generateDocument.bind(httpServer);
 
       httpServer.module.add(this.modules);
 
@@ -184,7 +187,7 @@ class App {
     });
   }
 
-  public async shutdown(signal: NodeJS.Signals) {
+  public async shutdown(signal: NodeJS.Signals, { exitProcess = true } = {}) {
     if (this._isShuttingDown) return;
     this._isShuttingDown = true;
 
@@ -195,7 +198,7 @@ class App {
       await this.closeHttpServer();
       this.apiModule?.close();
 
-      if (this.appConfig.redis.enable) {
+      if (this.redisClient.isOpen) {
         this.redisClient.destroy();
       }
 
@@ -205,18 +208,19 @@ class App {
       }
 
       console.log('Shutting down server gracefully... Done');
-      process.exit(0);
+
+      if (exitProcess) process.exit(0);
     } catch (error) {
+      if (!exitProcess) throw error;
       console.error('Error during shutdown:', error);
       process.exit(1);
     }
   }
 
   public readUserConfig(): AppConfig {
-    const userConfigPath =
-      process.env.NODE_ENV === 'development'
-        ? path.join(process.cwd(), 'src', 'config.ts')
-        : path.join(process.cwd(), 'dist', 'config.js');
+    const userConfigPath = this.useCompiledFiles
+      ? path.join(process.cwd(), 'dist', 'config.js')
+      : path.join(process.cwd(), 'src', 'config.ts');
 
     if (!fs.existsSync(userConfigPath)) {
       throw new Error(`User config ${userConfigPath} is not found!`);
@@ -247,10 +251,9 @@ class App {
   public readUserContainer(): (
     dataSource: DataSource
   ) => Record<string, BaseModule> {
-    const userContainerPath =
-      process.env.NODE_ENV === 'development'
-        ? path.join(process.cwd(), 'src', 'bootstrap.ts')
-        : path.join(process.cwd(), 'dist', 'bootstrap.js');
+    const userContainerPath = this.useCompiledFiles
+      ? path.join(process.cwd(), 'dist', 'bootstrap.js')
+      : path.join(process.cwd(), 'src', 'bootstrap.ts');
 
     if (!fs.existsSync(userContainerPath)) {
       throw new Error(`User container ${userContainerPath} is not found!`);
@@ -301,8 +304,8 @@ class App {
   }
 }
 
-export const app = () => {
-  const app = new App();
+export const app = (options?: { useCompiledFiles?: boolean }) => {
+  const app = new App(options?.useCompiledFiles);
 
   process.on('SIGINT', () => {
     void app.shutdown('SIGINT');

@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "tsx watch --include ../../packages/shared/dist --include ../../packages/email-template/dist --env-file=.env.development ./src/server.ts",
     "generate:module": "node node_modules/@complete-web-app-boilerplate/core/dist/generator/generate-module.js",
-    "generate:openapi": "node node_modules/@complete-web-app-boilerplate/core/dist/generator/generate-openapi-document.js",
-    "build": "npm run clean:dist && npm run typecheck && npm run lint && tsc && npm run generate:openapi",
+    "generate:openapi": "tsc && node node_modules/@complete-web-app-boilerplate/core/dist/generator/generate-openapi-document.js",
+    "build": "npm run clean:dist && npm run typecheck && npm run lint && npm run generate:openapi",
     "clean:dist": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "start": "node dist/core/server.js",
     "lint": "eslint . --max-warnings 0",
