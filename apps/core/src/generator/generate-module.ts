@@ -1,5 +1,3 @@
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { generateModule } from './generator.js';
 import { registerModule } from './register-module.js';
 
@@ -14,26 +12,6 @@ if (!moduleName) {
 generateModule(moduleName)
   .then(async (moduleDirectory) => {
     console.log(`Module files are ready in ${moduleDirectory}`);
-    const sharedDirectory = fileURLToPath(
-      new URL('../../../../../packages/shared/', import.meta.url)
-    );
-    await new Promise<void>((resolve, reject) => {
-      const build = spawn('npm run build', {
-        cwd: sharedDirectory,
-        shell: true,
-        stdio: 'inherit',
-      });
-      build.once('error', reject);
-      build.once('close', (code) => {
-        if (code === 0) resolve();
-        else
-          reject(
-            new Error(
-              `Shared package build failed (exit code: ${String(code)})`
-            )
-          );
-      });
-    });
     try {
       await registerModule(moduleName);
     } catch (error) {

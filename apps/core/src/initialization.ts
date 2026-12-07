@@ -31,6 +31,7 @@ class App {
   private readonly modules: Record<string, BaseModule>;
   private readonly apiModule?: APIModule;
   private readonly accessControlModule?: AccessControlModule;
+  public generateOpenapiDocument?: HTTPServer['generateDocument'];
 
   constructor() {
     this.appConfig = this.readUserConfig();
@@ -148,6 +149,8 @@ class App {
           servers: [{ url: '/' }],
         },
       });
+
+      this.generateOpenapiDocument = httpServer.generateDocument.bind(this);
 
       httpServer.module.add(this.modules);
 

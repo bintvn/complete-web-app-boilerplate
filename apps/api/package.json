@@ -5,8 +5,8 @@
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch --include ../../packages/shared/dist --include ../../packages/email-template/dist --env-file=.env.development ./src/server.ts",
-    "generate:module": "tsx src/core/generator/generate-module.ts",
-    "generate:openapi": "tsx src/core/generator/generate-openapi-document.ts",
+    "generate:module": "node node_modules/@complete-web-app-boilerplate/core/dist/generator/generate-module.js",
+    "generate:openapi": "node node_modules/@complete-web-app-boilerplate/core/dist/generator/generate-openapi-document.js",
     "build": "npm run clean:dist && npm run typecheck && npm run lint && tsc && npm run generate:openapi",
     "clean:dist": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "start": "node dist/core/server.js",
@@ -28,6 +28,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
     "@complete-web-app-boilerplate/core": "workspace:*",
     "@complete-web-app-boilerplate/shared": "workspace:*",
     "zod": "4.6.7"

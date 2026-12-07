@@ -297,6 +297,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@asteasolutions/zod-to-openapi':
+        specifier: ^8.5.0
+        version: 8.5.0(zod@4.6.7)
       '@complete-web-app-boilerplate/core':
         specifier: workspace:*
         version: link:../core

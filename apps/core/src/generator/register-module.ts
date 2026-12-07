@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 export async function registerModule(name: string): Promise<void> {
   const bootstrapPath = fileURLToPath(
-    new URL('../../bootstrap.ts', import.meta.url)
+    new URL('../../../api/src/bootstrap.ts', import.meta.url)
   );
   const source = await readFile(bootstrapPath, 'utf8');
   const file = ts.createSourceFile(
@@ -50,11 +50,11 @@ export async function registerModule(name: string): Promise<void> {
   }
 
   const importPath = `./modules/${name}/index.js`;
+  const imports = file.statements.filter(ts.isImportDeclaration);
 
   if (
-    file.statements.some(
+    imports.some(
       (statement) =>
-        ts.isImportDeclaration(statement) &&
         ts.isStringLiteral(statement.moduleSpecifier) &&
         statement.moduleSpecifier.text === importPath
     )
@@ -80,13 +80,25 @@ export async function registerModule(name: string): Promise<void> {
     initializer.body.statements[
       initializer.body.statements.indexOf(returnStatement) - 1
     ];
+  const lastImport = imports.at(-1);
+  const importStatement = `import ${className} from '${importPath}';`;
+  const importEnd = lastImport
+    ? (ts.getTrailingCommentRanges(source, lastImport.end)?.at(-1)?.end ??
+      lastImport.end)
+    : undefined;
   const edits = [
-    { position: 0, text: `import ${className} from '${importPath}';\n` },
+    {
+      position: importEnd ?? 0,
+      text:
+        importEnd === undefined
+          ? `${importStatement}\n`
+          : `\n${importStatement}`,
+    },
     {
       position: previousStatement?.end ?? returnStatement.getStart(file),
       text: previousStatement
-        ? `\nconst ${variableName} = new ${className}({ dataSource, routePath: '/${name}s' });`
-        : `const ${variableName} = new ${className}({ dataSource, routePath: '/${name}s' });\n\n`,
+        ? `\nconst ${variableName} = new ${className}({ dataSource });`
+        : `const ${variableName} = new ${className}({ dataSource });\n\n`,
     },
     {
       position: result.properties.at(-1)?.end ?? result.properties.pos,

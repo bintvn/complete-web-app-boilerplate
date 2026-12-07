@@ -12,5 +12,6 @@ export * from './router.js';
 export * from './types/index.js';
 export * from './errors.js';
 export * from './express/index.js';
+export * from './base.schema.js';
 
 export default app;

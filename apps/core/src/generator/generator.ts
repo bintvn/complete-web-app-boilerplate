@@ -29,12 +29,15 @@ const reservedNames = new Set([
 ]);
 const reservedPaths = new Set([
   'access-control',
+  'access-controls',
+  'api',
   'auth',
   'categories',
   'docs',
   'modules',
   'posts',
   'roles',
+  'security',
   'users',
 ]);
 
@@ -63,7 +66,7 @@ export const generateModule = async (name: string): Promise<string> => {
     throw new Error(`Module name "${name}" is reserved on Windows`);
   }
 
-  const routePath = `${name}s`;
+  const routePath = name;
   if (reservedNames.has(name) || reservedPaths.has(routePath)) {
     throw new Error(
       `Module "${name}" or route "/${routePath}" is already reserved`
@@ -81,27 +84,82 @@ export const generateModule = async (name: string): Promise<string> => {
   const controller = `${pascalName}Controller`;
   const table = parts.join('_');
   const modulesDirectory = fileURLToPath(
-    new URL('../../modules/', import.meta.url)
+    new URL('../../../api/src/modules/', import.meta.url)
   );
   const moduleDirectory = join(modulesDirectory, name);
   const lockDirectory = join(modulesDirectory, `.${name}.generate.lock`);
   const indexPath = join(moduleDirectory, 'index.ts');
-  const sharedModuleDirectory = fileURLToPath(
-    new URL(
-      `../../../../../packages/shared/src/modules/${name}/`,
-      import.meta.url
-    )
-  );
 
-  const sharedSchema = `import { z } from 'zod';
-import { baseSchema } from '../../core/base.schema.js';
+  const apiFiles = {
+    'index.ts': `import type { DataSource } from '@complete-web-app-boilerplate/core/typeorm';
+import { ${entity} } from './entities/index.js';
+import ${service} from './${name}.service.js';
+import ${controller} from './${name}.controller.js';
+import { BaseModule, Router } from '@complete-web-app-boilerplate/core';
+import {
+  create${pascalName}Schema,
+  ${camelName}BaseSchema,
+  ${camelName}Schema,
+  update${pascalName}Schema,
+} from './${name}.schema.js';
+import create${pascalName}Router from './${name}.router.js';
+
+export interface ${pascalName}ModuleOptions {
+  dataSource: DataSource;
+}
+export default class ${pascalName}Module extends BaseModule {
+  public readonly name = '${name}';
+  public readonly service: ${service};
+  public readonly controller: ${controller};
+  public readonly router: Router;
+  public readonly entities = {
+    ${entity},
+  };
+  public readonly schemas = {
+    ${camelName}BaseSchema,
+    ${camelName}Schema,
+    create${pascalName}Schema,
+    update${pascalName}Schema,
+  };
+
+  constructor(options: ${pascalName}ModuleOptions) {
+    super();
+
+    this.service = new ${service}(
+      options.dataSource,
+      options.dataSource.getRepository(this.entities.${entity})
+    );
+    this.controller = new ${controller}(this.service);
+    this.router = create${pascalName}Router({
+      name: this.name,
+      routePath: '/${name}',
+      controller: this.controller,
+      schemas: this.schemas,
+    });
+  }
+}
+`,
+    [`entities/${name}.entity.ts`]: `import { Column, Entity } from '@complete-web-app-boilerplate/core/typeorm';
+import { BaseEntity } from '@complete-web-app-boilerplate/core';
+
+@Entity('${table}')
+export class ${entity} extends BaseEntity {
+  @Column({ name: 'name', type: 'varchar', length: 255 })
+  name: string;
+}
+`,
+    'entities/index.ts': `export { ${entity} } from './${name}.entity.js';\n`,
+    [`${name}.schema.ts`]: `import { z } from 'zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { baseSchema } from '@complete-web-app-boilerplate/core';
 
 extendZodWithOpenApi(z);
 
-export const ${camelName}BaseSchema = baseSchema.extend({
-  name: z.string(),
-}).openapi('${pascalName}Base');
+export const ${camelName}BaseSchema = baseSchema
+  .extend({
+    name: z.string(),
+  })
+  .openapi('${pascalName}Base');
 export type ${pascalName}BaseSchema = z.infer<typeof ${camelName}BaseSchema>;
 export const ${camelName}Schema = ${camelName}BaseSchema.extend({}).openapi('${pascalName}');
 export type ${pascalName}Schema = z.infer<typeof ${camelName}Schema>;
@@ -111,278 +169,295 @@ export const create${pascalName}Schema = z.strictObject({
 export const update${pascalName}Schema = create${pascalName}Schema.partial();
 export type Create${pascalName}Input = z.infer<typeof create${pascalName}Schema>;
 export type Update${pascalName}Input = z.infer<typeof update${pascalName}Schema>;
-`;
-
-  const moduleIndex = `import type { DataSource } from 'typeorm';
-import { ${pascalName}Entity } from './entities/index.js';
-import ${pascalName}Service from './${name}.service.js';
-import ${pascalName}Controller from './${name}.controller.js';
-import ModuleBase, { type BaseModuleOptions } from '../../core/base.module.js';
-import Router from '../../core/route.js';
-import z from 'zod';
-import {
-  create${pascalName}Schema,
-  ${camelName}BaseSchema,
-  ${camelName}Schema,
-  update${pascalName}Schema,
-} from '@complete-web-app-boilerplate/shared/modules/${name}';
-
-export interface ${pascalName}ModuleOptions extends BaseModuleOptions {
-  routePath: string;
-  dataSource: DataSource;
-}
-export default class ${pascalName}Module extends ModuleBase<
-  ${pascalName}ModuleOptions,
-  ${pascalName}Entity,
-  ${pascalName}Service,
-  ${pascalName}Controller
-> {
-  public readonly name = '${name}';
-  public readonly routePath: string;
-  public readonly service: ${pascalName}Service;
-  public readonly controller: ${pascalName}Controller;
-  public readonly router: Router;
-  public readonly entities = {
-    ${pascalName}Entity,
-  };
-  public readonly schema = {
-    ${camelName}BaseSchema,
-    ${camelName}Schema,
-    create${pascalName}Schema,
-    update${pascalName}Schema,
-  };
-
-  constructor(options: ${pascalName}ModuleOptions) {
-    super(options);
-
-    this.routePath = options.routePath;
-    this.service = new ${pascalName}Service(
-      options.dataSource.getRepository(this.entities.${pascalName}Entity)
-    );
-    this.controller = new ${pascalName}Controller(this.service);
-    this.router = new Router({
-      name: this.name,
-      routePath: options.routePath,
-    });
-
-    const id = z.object({ id: z.string() });
-
-    this.router.register({
-      path: '/',
-      method: 'get',
-      handler: this.controller.getAll({
-        response: this.schema.${camelName}BaseSchema,
-      }),
-      summary: \`List ${resourceName} records.\`,
-      operationId: \`list:\${this.name}\`,
-      responses: {
-        200: {
-          description: \`List ${resourceName} records.\`,
-          content: {
-            'application/json': {
-              schema: z.array(this.schema.${camelName}BaseSchema),
-            },
-          },
-        },
-        ...this.router.commonErrors,
-      },
-      protected: true,
-      documented: true,
-    });
-    this.router.register({
-      path: '/:id',
-      method: 'get',
-      handler: this.controller.get({
-        response: this.schema.${camelName}Schema,
-      }),
-      summary: \`Get ${resourceName} details.\`,
-      operationId: \`detail:\${this.name}\`,
-      request: { params: id },
-      protected: true,
-      documented: true,
-      responses: {
-        200: {
-          description: \`Get ${resourceName} details.\`,
-          content: {
-            'application/json': {
-              schema: this.schema.${camelName}Schema,
-            },
-          },
-        },
-        404: this.router.errors.notFound,
-        ...this.router.commonErrors,
-      },
-    });
-    this.router.register({
-      path: '/',
-      method: 'post',
-      handler: this.controller.create({
-        input: this.schema.create${pascalName}Schema,
-        response: this.schema.${camelName}Schema,
-      }),
-      summary: \`Create ${resourceName}.\`,
-      operationId: \`create:\${this.name}\`,
-      request: {
-        body: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: this.schema.create${pascalName}Schema,
-            },
-          },
-        },
-      },
-      responses: {
-        201: {
-          description: \`Created ${resourceName}.\`,
-          content: {
-            'application/json': {
-              schema: this.schema.${camelName}Schema,
-            },
-          },
-        },
-        ...this.router.writeErrors,
-      },
-      protected: true,
-      documented: true,
-    });
-    this.router.register({
-      path: '/:id',
-      method: 'patch',
-      summary: \`Update ${resourceName}.\`,
-      operationId: \`update:\${this.name}\`,
-      request: {
-        params: id,
-        body: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: this.schema.update${pascalName}Schema,
-            },
-          },
-        },
-      },
-      responses: {
-        204: { description: 'Request completed.' },
-        404: this.router.errors.notFound,
-        ...this.router.writeErrors,
-      },
-      handler: this.controller.update({
-        input: this.schema.update${pascalName}Schema,
-      }),
-      protected: true,
-      documented: true,
-    });
-    this.router.register({
-      path: '/:id',
-      method: 'delete',
-      summary: \`Delete ${resourceName}.\`,
-      operationId: \`delete:\${this.name}\`,
-      request: {
-        params: id,
-      },
-      handler: this.controller.delete,
-      responses: {
-        204: { description: 'Resource deleted.' },
-        404: this.router.errors.notFound,
-        409: this.router.errors.conflict,
-        ...this.router.commonErrors,
-      },
-      protected: true,
-      documented: true,
-    });
-  }
-}
-`;
-
-  const apiFiles = {
-    'index.ts': moduleIndex,
-    'entities/index.ts': `export { ${entity} } from './${name}.entity.js';\n`,
-    [`entities/${name}.entity.ts`]: `import { Column, Entity } from 'typeorm';
-import { BaseEntity } from '../../../core/base.entity.js';
-
-@Entity('${table}')
-export class ${entity} extends BaseEntity {
-  @Column({ name: 'name', type: 'varchar', length: 255 })
-  name: string;
-}
 `,
-    [`${name}.service.ts`]: `import type { Repository } from 'typeorm';
+    [`${name}.service.ts`]: `import type {
+  DataSource,
+  Repository,
+  FindManyOptions,
+  EntityManager,
+} from '@complete-web-app-boilerplate/core/typeorm';
 import type { ${entity} } from './entities/index.js';
-import { BaseService } from '../../core/base.service.js';
+import { BaseService } from '@complete-web-app-boilerplate/core';
+import type {
+  Create${pascalName}Input,
+  Update${pascalName}Input,
+} from './${name}.schema.js';
 
-export default class ${service} extends BaseService<${entity}, Repository<${entity}>> {
+export default class ${service} extends BaseService {
   readonly name = '${name}';
 
-  constructor(readonly repository: Repository<${entity}>) {
-    super(repository);
+  constructor(
+    protected readonly dataSource: DataSource,
+    protected readonly repository: Repository<${entity}>
+  ) {
+    super(dataSource);
+  }
+
+  getAll(options?: FindManyOptions<${entity}>, manager?: EntityManager) {
+    return this.withTransaction((manager) => {
+      return this.resolveRepository(this.repository, manager).find(options);
+    }, manager);
+  }
+
+  getOneById(id: ${entity}['id'], manager?: EntityManager) {
+    return this.withTransaction((manager) => {
+      return this.resolveRepository(this.repository, manager).findOneBy({ id });
+    }, manager);
+  }
+
+  create(data: Create${pascalName}Input, manager?: EntityManager) {
+    return this.withTransaction((manager) => {
+      const repository = this.resolveRepository(this.repository, manager);
+
+      return repository.save(repository.create(data));
+    }, manager);
+  }
+
+  update(id: ${entity}['id'], data: Update${pascalName}Input, manager?: EntityManager) {
+    return this.withTransaction((manager) => {
+      const repository = this.resolveRepository(this.repository, manager);
+
+      return repository.update(id, data);
+    }, manager);
+  }
+
+  delete(id: ${entity}['id'], manager?: EntityManager) {
+    return this.withTransaction((manager) => {
+      return this.resolveRepository(this.repository, manager).delete({ id });
+    }, manager);
   }
 }
 `,
-    [`${name}.controller.ts`]: `import type { Request, Response } from 'express';
+    [`${name}.controller.ts`]: `import type { Request, Response } from '@complete-web-app-boilerplate/core';
 import type z from 'zod';
-import type { Create${pascalName}Input, ${pascalName}BaseSchema, ${pascalName}Schema, Update${pascalName}Input } from '@complete-web-app-boilerplate/shared/modules/${name}';
-import ControllerBase from '../../core/base.controller.js';
-import { NotFoundError } from '../../core/errors.js';
-import { parseBody, parsePatchId } from '../../core/validation.js';
-import { toResponse } from '../../core/response-serializer.js';
+import type {
+  Create${pascalName}Input,
+  ${pascalName}BaseSchema,
+  ${pascalName}Schema,
+  Update${pascalName}Input,
+} from './${name}.schema.js';
+import {
+  BaseController,
+  NotFoundError,
+} from '@complete-web-app-boilerplate/core';
 import type ${service} from './${name}.service.js';
 
-export default class ${controller} extends ControllerBase<${service}> {
+export default class ${controller} extends BaseController<${service}> {
   readonly name = '${name}';
 
-  constructor(protected readonly service: ${service}) { super(service); }
+  constructor(protected readonly service: ${service}) {
+    super(service);
+  }
 
-  getAll = (schema: { response: z.ZodType<${pascalName}BaseSchema> }) => async (_request: Request, response: Response) => {
-    const records = await this.service.getAll();
+  getAll =
+    (schema: { response: z.ZodType<${pascalName}BaseSchema> }) =>
+    async (_request: Request, response: Response) => {
+      const records = await this.service.getAll();
 
-    response.json(records.map((record) => toResponse(schema.response, record)));
-  };
+      response.json(
+        records.map((record) => this.toResponse(schema.response, record))
+      );
+    };
 
-  get = (schema: { response: z.ZodType<${pascalName}Schema> }) => async (request: Request<{ id: string }>, response: Response) => {
-    const record = await this.service.get(request.params.id);
+  get =
+    (schema: { response: z.ZodType<${pascalName}Schema> }) =>
+    async (request: Request<{ id: string }>, response: Response) => {
+      const id = this.parsePatchId(request.params.id);
+      const record = await this.service.getOneById(id);
 
-    if (!record) throw new NotFoundError(\`\${this.name} with ID \${request.params.id} not found\`);
+      if (!record)
+        throw new NotFoundError(\`\${this.name} with ID \${id} not found\`);
 
-    response.json(toResponse(schema.response, record));
-  };
+      response.json(this.toResponse(schema.response, record));
+    };
 
-  create = (schema: { input: z.ZodType<Create${pascalName}Input>; response: z.ZodType<${pascalName}Schema> }) => async (request: Request, response: Response) => {
-    const data = parseBody(schema.input, request.body);
-    const record = await this.service.create(data);
+  create =
+    (schema: {
+      input: z.ZodType<Create${pascalName}Input>;
+      response: z.ZodType<${pascalName}Schema>;
+    }) =>
+    async (request: Request, response: Response) => {
+      const data = this.parseBody(schema.input, request.body);
+      const record = await this.service.create(data);
 
-    response.status(201).json(toResponse(schema.response, record));
-  };
+      response.status(201).json(this.toResponse(schema.response, record));
+    };
 
-  update = (schema: { input: z.ZodType<Update${pascalName}Input> }) => async (request: Request<{ id: string }>, response: Response) => {
-    const id = parsePatchId(request.params.id);
-    const data = parseBody(schema.input, request.body);
+  update =
+    (schema: { input: z.ZodType<Update${pascalName}Input> }) =>
+    async (request: Request<{ id: string }>, response: Response) => {
+      const id = this.parsePatchId(request.params.id);
+      const data = this.parseBody(schema.input, request.body);
 
-    await this.service.update(id, data);
+      await this.service.update(id, data);
 
-    response.status(204).send();
-  };
+      response.status(204).send();
+    };
 
   delete = async (request: Request<{ id: string }>, response: Response) => {
-    await this.service.delete(request.params.id);
+    const id = this.parsePatchId(request.params.id);
+    await this.service.delete(id);
 
     response.status(204).send();
   };
 }
 `,
-  };
+    [`${name}.router.ts`]: `import { Router } from '@complete-web-app-boilerplate/core';
+import type ${controller} from './${name}.controller.js';
+import type ${pascalName}Module from './index.js';
+import { paramIdSchema } from '@complete-web-app-boilerplate/shared/core/validation';
+import z from 'zod';
 
-  const files = new Map(
-    Object.entries(apiFiles).map(([filename, contents]) => [
-      join(moduleDirectory, filename),
-      contents,
-    ])
-  );
-  files.set(join(sharedModuleDirectory, 'schema.ts'), sharedSchema);
-  files.set(
-    join(sharedModuleDirectory, 'index.ts'),
-    `export * from './schema.js';\n`
-  );
+export type Create${pascalName}RouterOptions = {
+  name: string;
+  routePath: string;
+  controller: ${controller};
+  schemas: ${pascalName}Module['schemas'];
+};
+export default function create${pascalName}Router({
+  name,
+  routePath,
+  controller,
+  schemas,
+}: Create${pascalName}RouterOptions) {
+  const router = new Router({
+    name,
+    routePath,
+  });
+
+  router.register({
+    path: '/',
+    method: 'get',
+    handler: controller.getAll({
+      response: schemas.${camelName}BaseSchema,
+    }),
+    summary: \`List ${resourceName} records.\`,
+    operationId: \`list:\${name}\`,
+    responses: {
+      200: {
+        description: \`List ${resourceName} records.\`,
+        content: {
+          'application/json': {
+            schema: z.array(schemas.${camelName}BaseSchema),
+          },
+        },
+      },
+      ...router.commonErrors,
+    },
+    protected: true,
+    documented: true,
+  });
+
+  router.register({
+    path: '/:id',
+    method: 'get',
+    handler: controller.get({
+      response: schemas.${camelName}Schema,
+    }),
+    summary: \`Get ${resourceName} details.\`,
+    operationId: \`detail:\${name}\`,
+    request: { params: paramIdSchema },
+    protected: true,
+    documented: true,
+    responses: {
+      200: {
+        description: \`Get ${resourceName} details.\`,
+        content: {
+          'application/json': {
+            schema: schemas.${camelName}Schema,
+          },
+        },
+      },
+      404: router.errors.notFound,
+      ...router.commonErrors,
+    },
+  });
+
+  router.register({
+    path: '/',
+    method: 'post',
+    handler: controller.create({
+      input: schemas.create${pascalName}Schema,
+      response: schemas.${camelName}Schema,
+    }),
+    summary: \`Create ${resourceName}.\`,
+    operationId: \`create:\${name}\`,
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: schemas.create${pascalName}Schema,
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: \`Created \${name}.\`,
+        content: {
+          'application/json': {
+            schema: schemas.${camelName}Schema,
+          },
+        },
+      },
+      ...router.writeErrors,
+    },
+    protected: true,
+    documented: true,
+  });
+
+  router.register({
+    path: '/:id',
+    method: 'patch',
+    summary: \`Update ${resourceName}.\`,
+    operationId: \`update:\${name}\`,
+    request: {
+      params: paramIdSchema,
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: schemas.update${pascalName}Schema,
+          },
+        },
+      },
+    },
+    responses: {
+      204: { description: 'Request completed.' },
+      404: router.errors.notFound,
+      ...router.writeErrors,
+    },
+    handler: controller.update({
+      input: schemas.update${pascalName}Schema,
+    }),
+    protected: true,
+    documented: true,
+  });
+
+  router.register({
+    path: '/:id',
+    method: 'delete',
+    summary: \`Delete ${resourceName}.\`,
+    operationId: \`delete:\${name}\`,
+    request: {
+      params: paramIdSchema,
+    },
+    handler: controller.delete,
+    responses: {
+      204: { description: 'Resource deleted.' },
+      404: router.errors.notFound,
+      409: router.errors.conflict,
+      ...router.commonErrors,
+    },
+    protected: true,
+    documented: true,
+  });
+
+  return router;
+}
+`,
+  };
 
   const createdDirectories: string[] = [];
   const createdFiles: string[] = [];
@@ -403,7 +478,6 @@ export default class ${controller} extends ControllerBase<${service}> {
     for (const directory of [
       moduleDirectory,
       join(moduleDirectory, 'entities'),
-      sharedModuleDirectory,
     ]) {
       try {
         await mkdir(directory);
@@ -419,7 +493,8 @@ export default class ${controller} extends ControllerBase<${service}> {
       }
     }
 
-    for (const [filePath, contents] of files) {
+    for (const [filename, contents] of Object.entries(apiFiles)) {
+      const filePath = join(moduleDirectory, filename);
       let file;
       try {
         file = await open(filePath, 'wx');

@@ -1,47 +1,25 @@
-import '../utils/load-env.util.js';
-import 'reflect-metadata';
-import { database, registerModuleEntities } from '../db.js';
+import { app } from '../initialization.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import createCoreContainer from '../bootstrap.js';
-import HTTPServer from '../http-server.js';
-import packageJson from '../../../../package.json' with { type: 'json' };
-import type { AppConfig } from '../types/app.types.js';
 
-export async function generateOpenapiDocument(appConfig: AppConfig) {
-  const dbMain = database(appConfig.database);
-  const coreContainer = createCoreContainer(appConfig, dbMain);
-  // const container = { ...coreContainer, ...appContainer };
-
-  registerModuleEntities({ dataSource: dbMain, modules: coreContainer });
+export async function generateOpenapiDocument() {
+  const server = app();
 
   try {
-    await dbMain.initialize();
-    // await seeds(container, dbMain.manager);
-    await coreContainer.accessControlModule.service.refreshModuleCache();
+    await server.initialize();
 
-    const httpServer = new HTTPServer({
-      cookiesOptions: appConfig.auth.cookie,
-      host: appConfig.server.host,
-      port: appConfig.server.port,
-      accessControlModule: coreContainer.accessControlModule,
-      openapiGenerateDocumentConfig: {
-        openapi: '3.1.1',
-        info: { title: appConfig.appName, version: packageJson.version },
-        servers: [{ url: '/' }],
-      },
-    });
+    if (server.generateOpenapiDocument) {
+      const openApiDocument = server.generateOpenapiDocument();
+      const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
 
-    // httpServer.module.add(Object.values(container));
+      fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+      fs.writeFileSync(outputPath, JSON.stringify(openApiDocument), 'utf-8');
 
-    const openApiDocument = httpServer.generateDocument();
-    const outputPath = path.resolve(process.cwd(), 'dist', 'openapi.json');
-
-    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, JSON.stringify(openApiDocument), 'utf-8');
-
-    console.log(`✅ ${outputPath}`);
+      console.log(`✅ ${outputPath}`);
+    }
   } finally {
-    if (dbMain.isInitialized) await dbMain.destroy();
+    await server.shutdown('SIGINT');
   }
 }
+
+generateOpenapiDocument().catch(console.error);
