@@ -1,7 +1,7 @@
 import { defineConfig } from "@hey-api/openapi-ts";
 
 export default defineConfig({
-  input: "../../apps/api/dist/openapi.json",
+  input: "../../apps/backend/dist/openapi.json",
   output: {
     path: "./src",
   },

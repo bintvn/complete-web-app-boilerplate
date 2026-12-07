@@ -1,0 +1,52 @@
+{
+  "name": "@complete-web-app-boilerplate/mail",
+  "description": "Mail Module",
+  "version": "0.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "dev": "tsc --watch",
+    "preview": "email dev --dir ./src/emails --port 8000",
+    "build": "npm run clean:dist && npm run lint && tsc",
+    "clean:dist": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com)",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.3.1",
+    "nodemailer": "^10.6.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@complete-web-app-boilerplate/core": "workspace:*",
+    "@eslint/js": "^10.0.1",
+    "@react-email/ui": "6.11.16",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.2",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.10.1",
+    "react-email": "6.11.16",
+    "typeorm": "^1.1.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "peerDependencies": {
+    "@complete-web-app-boilerplate/core": "workspace:*",
+    "typeorm": "^1.1.4"
+  }
+}

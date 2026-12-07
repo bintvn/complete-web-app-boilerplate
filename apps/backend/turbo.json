@@ -1,0 +1,64 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": [
+    "//"
+  ],
+  "tasks": {
+    "lint": {
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "generate:openapi": {
+      "dependsOn": [
+        "^build"
+      ],
+      "env": [
+        "NODE_ENV"
+      ],
+      "cache": false,
+      "passThroughEnv": [
+        "ADMIN_ROLE_SLUG",
+        "API_KEY_*",
+        "APP_NAME",
+        "COOKIE_*",
+        "DB_*",
+        "HOST",
+        "JWT_*",
+        "LISTEN_*",
+        "OTP_SECRET",
+        "PORT",
+        "REDIS_*",
+        "SMTP_*",
+        "TRUSTED_PROXIES"
+      ]
+    },
+    "generate:module": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false
+    },
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "passThroughEnv": [
+        "ADMIN_ROLE_SLUG",
+        "API_KEY_*",
+        "APP_NAME",
+        "COOKIE_*",
+        "DB_*",
+        "HOST",
+        "JWT_*",
+        "LISTEN_*",
+        "OTP_SECRET",
+        "PORT",
+        "REDIS_*",
+        "SMTP_*",
+        "TRUSTED_PROXIES"
+      ]
+    }
+  }
+}

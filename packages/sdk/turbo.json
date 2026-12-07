@@ -6,7 +6,7 @@
   "tasks": {
     "generate": {
       "dependsOn": [
-        "@complete-web-app-boilerplate/api#build"
+        "@complete-web-app-boilerplate/backend#build"
       ],
       "cache": false
     },

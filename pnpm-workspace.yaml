@@ -1,9 +1,10 @@
 packages:
   - "apps/*"
+  - "framework/*"
   - "packages/*"
 
 allowBuilds:
-  '@openapitools/openapi-generator-cli': true
+  "@openapitools/openapi-generator-cli": true
   "@scarf/scarf": false
   esbuild: true
   sharp: false

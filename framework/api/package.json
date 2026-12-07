@@ -1,0 +1,50 @@
+{
+  "name": "@complete-web-app-boilerplate/api",
+  "description": "api-key module",
+  "version": "0.0.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "dev": "tsc --watch",
+    "build": "npm run clean:dist && npm run lint && tsc",
+    "clean:dist": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "Bintan <hello@bintvn.com> (https://bintvn.com)",
+  "license": "ISC",
+  "type": "module",
+  "peerDependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
+    "@complete-web-app-boilerplate/access-control": "workspace:*",
+    "@complete-web-app-boilerplate/auth": "workspace:*",
+    "@complete-web-app-boilerplate/core": "workspace:*",
+    "typeorm": "^1.1.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@asteasolutions/zod-to-openapi": "^8.5.0",
+    "@complete-web-app-boilerplate/access-control": "workspace:*",
+    "@complete-web-app-boilerplate/auth": "workspace:*",
+    "@complete-web-app-boilerplate/core": "workspace:*",
+    "@eslint/js": "^10.0.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.10.1",
+    "typeorm": "^1.1.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "zod": "4.6.7"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  }
+}
