@@ -5,6 +5,7 @@ import {
   type FindManyOptions,
   type Repository,
   type EntitySubscriberInterface,
+  type EntityMetadata,
   type QueryRunner,
   DataSource,
 } from 'typeorm';
@@ -24,7 +25,7 @@ import type { AccessControlEntity } from './entities/access-control.entity.js';
 import type { ModuleEntity } from './entities/module.entity.js';
 import type { ModuleRouteEntity } from './entities/module-route.entity.js';
 import type { RoleEntity } from '../role/entities/index.js';
-import type { RoutePermission } from '../../router.js';
+import type { RoutePermission, default as Router } from '../../router.js';
 import type BaseModule from '../../base.module.js';
 import type APIService from '../api/api.service.js';
 
@@ -44,16 +45,26 @@ export type ModulePermissions = {
 };
 
 type ModuleCache = ModuleEntity & { routes: ModuleRouteEntity[] };
+type RoutePolicy = Readonly<
+  Pick<
+    ModuleRouteEntity,
+    'protected' | 'apiKeyAllowed' | 'sessionAllowed' | 'documented'
+  >
+>;
 type AccessControlCache = AccessControlEntity & {
   role: RoleEntity;
   module: ModuleEntity;
 };
 
+const routeCacheKey = (code: string, method: string, path: string) =>
+  JSON.stringify([code, method.toUpperCase(), path]);
+
 export default class AccessControlService extends BaseService {
   public readonly name = 'access-control';
   public modules: ModuleCache[] = [];
   public accessControls: AccessControlCache[] = [];
-  private apiKeyEligibleModules = new Set<string>();
+  private routePolicies = new Map<string, RoutePolicy>();
+  private routePolicyRevision = 0;
   private readonly pendingRefresh = new WeakMap<
     QueryRunner,
     { modules: boolean; accessControls: boolean }
@@ -73,7 +84,12 @@ export default class AccessControlService extends BaseService {
   }
 
   public isApiKeyEligibleModule(code: string): boolean {
-    return this.apiKeyEligibleModules.has(code);
+    return (
+      this.modules
+        .find((module) => module.code === code)
+        ?.routes.some((route) => route.protected && route.apiKeyAllowed) ??
+      false
+    );
   }
 
   public findModuleForUpdate(id: string, manager: EntityManager) {
@@ -211,6 +227,10 @@ export default class AccessControlService extends BaseService {
     return this.cacheRefresh;
   }
 
+  public get routePolicyVersion() {
+    return this.routePolicyRevision;
+  }
+
   public getOneById(id: string, manager?: EntityManager) {
     return this.withTransaction(async (manager) => {
       const accessControlRepository = this.resolveRepository(
@@ -260,50 +280,54 @@ export default class AccessControlService extends BaseService {
     })) as AccessControlCache[];
   }
 
-  private scheduleRefresh(
-    runner: QueryRunner,
-    modules: boolean,
-    accessControls: boolean
-  ) {
-    const pending = this.pendingRefresh.get(runner) ?? {
-      modules: false,
-      accessControls: false,
+  public registerCacheSubscriber() {
+    if (
+      this.refreshSubscriber &&
+      this.dataSource.subscribers.includes(this.refreshSubscriber)
+    )
+      return;
+
+    const afterModuleWrite = (
+      {
+        metadata,
+        queryRunner,
+      }: { metadata: EntityMetadata; queryRunner: QueryRunner },
+      removed = false
+    ) => {
+      const isModule = metadata.target === this.moduleRepository.target;
+      if (!isModule && metadata.target !== this.moduleRouteRepository.target)
+        return;
+
+      return this.refreshAfterWrite(
+        queryRunner.manager,
+        true,
+        removed && isModule
+      );
     };
 
-    pending.modules ||= modules;
-    pending.accessControls ||= accessControls;
+    this.refreshSubscriber = {
+      afterInsert: afterModuleWrite,
+      afterUpdate: afterModuleWrite,
+      afterRemove: (event) => afterModuleWrite(event, true),
+      afterTransactionCommit: async ({ queryRunner }) => {
+        if (queryRunner.isTransactionActive) return;
 
-    this.pendingRefresh.set(runner, pending);
+        const refresh = this.pendingRefresh.get(queryRunner);
+        if (!refresh) return;
 
-    if (!this.refreshSubscriber) {
-      this.refreshSubscriber = {
-        afterTransactionCommit: async ({ queryRunner }) => {
-          if (queryRunner.isTransactionActive) return;
-
-          const refresh = this.pendingRefresh.get(queryRunner);
-
-          if (!refresh) return;
-
+        this.pendingRefresh.delete(queryRunner);
+        await this.refreshCommittedChanges(
+          queryRunner.manager,
+          refresh.modules,
+          refresh.accessControls
+        );
+      },
+      afterTransactionRollback: ({ queryRunner }) => {
+        if (!queryRunner.isTransactionActive)
           this.pendingRefresh.delete(queryRunner);
-
-          try {
-            await this.refreshCaches(
-              queryRunner.manager,
-              refresh.modules,
-              refresh.accessControls
-            );
-          } catch (error) {
-            console.error('Access-control cache refresh failed:', error);
-          }
-        },
-        afterTransactionRollback: ({ queryRunner }) => {
-          if (!queryRunner.isTransactionActive)
-            this.pendingRefresh.delete(queryRunner);
-        },
-      };
-
-      this.dataSource.subscribers.push(this.refreshSubscriber);
-    }
+      },
+    };
+    this.dataSource.subscribers.push(this.refreshSubscriber);
   }
 
   private async refreshCaches(
@@ -322,7 +346,7 @@ export default class AccessControlService extends BaseService {
             ? await this.readAccessControls(manager)
             : undefined;
 
-          if (nextModules) this.modules = nextModules;
+          if (nextModules) this.replaceModuleCache(nextModules);
           if (nextAccessControls) this.accessControls = nextAccessControls;
         } catch (error) {
           if (accessControls) this.accessControls = [];
@@ -335,17 +359,75 @@ export default class AccessControlService extends BaseService {
     await refresh;
   }
 
+  private replaceModuleCache(modules: ModuleCache[]) {
+    const policies = new Map<string, RoutePolicy>();
+    let changed = false;
+
+    for (const module of modules) {
+      for (const route of module.routes) {
+        const key = routeCacheKey(module.code, route.method, route.path);
+        const {
+          protected: isProtected,
+          apiKeyAllowed,
+          sessionAllowed,
+          documented,
+        } = route;
+        const previous = this.routePolicies.get(key);
+        if (
+          previous?.protected !== isProtected ||
+          previous.apiKeyAllowed !== apiKeyAllowed ||
+          previous.sessionAllowed !== sessionAllowed ||
+          previous.documented !== documented
+        ) {
+          changed = true;
+        }
+        policies.set(key, {
+          protected: isProtected,
+          apiKeyAllowed,
+          sessionAllowed,
+          documented,
+        });
+      }
+    }
+
+    if (changed || policies.size !== this.routePolicies.size) {
+      this.routePolicies = policies;
+      this.routePolicyRevision += 1;
+    }
+    this.modules = modules;
+  }
+
   private async refreshAfterWrite(
     manager: EntityManager,
     modules: boolean,
     accessControls: boolean
   ) {
-    if (manager.queryRunner?.isTransactionActive) {
-      this.scheduleRefresh(manager.queryRunner, modules, accessControls);
+    const runner = manager.queryRunner;
+    if (runner?.isTransactionActive) {
+      const pending = this.pendingRefresh.get(runner) ?? {
+        modules: false,
+        accessControls: false,
+      };
+      pending.modules ||= modules;
+      pending.accessControls ||= accessControls;
+      this.pendingRefresh.set(runner, pending);
+      this.registerCacheSubscriber();
       return;
     }
 
-    await this.refreshCaches(manager, modules, accessControls);
+    await this.refreshCommittedChanges(manager, modules, accessControls);
+  }
+
+  private async refreshCommittedChanges(
+    manager: EntityManager,
+    modules: boolean,
+    accessControls: boolean
+  ) {
+    try {
+      await this.refreshCaches(manager, modules, accessControls);
+    } catch (error) {
+      console.error('Access-control cache refresh failed:', error);
+    }
   }
 
   seed(manager?: EntityManager) {
@@ -426,16 +508,6 @@ export default class AccessControlService extends BaseService {
   }
 
   seedModules(modules: Record<string, BaseModule>, manager?: EntityManager) {
-    this.apiKeyEligibleModules = new Set(
-      Object.values(modules)
-        .filter((module) =>
-          module.router?.routes.some(
-            (route) => route.auth !== false && route.auth?.includes('api-key')
-          )
-        )
-        .map((module) => module.name)
-    );
-
     return this.withTransaction(async (manager) => {
       const moduleCodes = Object.values(modules).map((module) => module.name);
       const moduleCodesSet = new Set(moduleCodes);
@@ -444,18 +516,29 @@ export default class AccessControlService extends BaseService {
         throw new Error('Duplicate module code in registered routes');
       }
 
+      const routers = new Map<string, Router>();
+      const routeKey = (method: string, path: string) =>
+        JSON.stringify([method.toUpperCase(), path]);
       for (const module of Object.values(modules)) {
-        const routeKeys = new Set<string>();
+        const moduleRouters = new Set(Object.values(module.routers ?? {}));
+        if (module.router) moduleRouters.add(module.router);
 
-        for (const route of module.router?.routes ?? []) {
-          const key = JSON.stringify([route.method.toUpperCase(), route.path]);
+        for (const router of moduleRouters) {
+          if (routers.has(router.name))
+            throw new Error(`Duplicate router code: ${router.name}`);
 
-          if (routeKeys.has(key))
-            throw new Error(
-              `Duplicate route in module ${module.name}: ${route.method.toUpperCase()} ${route.path}`
-            );
+          routers.set(router.name, router);
+          moduleCodesSet.add(router.name);
 
-          routeKeys.add(key);
+          const routeKeys = new Set<string>();
+          for (const route of router.routes) {
+            const key = routeKey(route.method, route.path);
+            if (routeKeys.has(key))
+              throw new Error(
+                `Duplicate route in module ${router.name}: ${route.method.toUpperCase()} ${route.path}`
+              );
+            routeKeys.add(key);
+          }
         }
       }
 
@@ -486,13 +569,13 @@ export default class AccessControlService extends BaseService {
         }
       }
 
-      const modulesToSave = Object.values(modules)
-        .filter((module) => module.router && !existingByCode.has(module.name))
-        .map((module) =>
+      const modulesToSave = [...routers.values()]
+        .filter((router) => !existingByCode.has(router.name))
+        .map((router) =>
           moduleRepository.create({
-            code: module.name,
-            routePath: module.router?.routePath,
-            name: kebabCaseToTitle(module.name),
+            code: router.name,
+            routePath: router.routePath,
+            name: kebabCaseToTitle(router.name),
           })
         );
 
@@ -511,16 +594,12 @@ export default class AccessControlService extends BaseService {
       const routesToSave = [];
       const routeIdsToDelete: string[] = [];
 
-      for (const module of Object.values(modules)) {
-        if (!module.router) continue;
-
-        const storedModule = existingByCode.get(module.name);
+      for (const router of routers.values()) {
+        const storedModule = existingByCode.get(router.name);
 
         if (!storedModule) continue;
 
-        const registeredRoutes = module.router.routes;
-        const routeKey = (method: string, path: string) =>
-          JSON.stringify([method.toUpperCase(), path]);
+        const registeredRoutes = router.routes;
         const registeredKeys = new Set(
           registeredRoutes.map((route) => routeKey(route.method, route.path))
         );
@@ -538,34 +617,16 @@ export default class AccessControlService extends BaseService {
         }
 
         for (const route of registeredRoutes) {
-          const storedRoute = storedRoutes.find(
-            (item) =>
-              routeKey(item.method, item.path) ===
-              routeKey(route.method, route.path)
-          );
-          const apiKeyAllowed =
-            route.auth !== false && (route.auth?.includes('api-key') ?? false);
-          const sessionAllowed =
-            route.auth !== false && (route.auth?.includes('session') ?? false);
-
-          if (storedRoute) {
-            if (
-              storedRoute.apiKeyAllowed !== apiKeyAllowed ||
-              storedRoute.sessionAllowed !== sessionAllowed
-            ) {
-              storedRoute.apiKeyAllowed = apiKeyAllowed;
-              storedRoute.sessionAllowed = sessionAllowed;
-              routesToSave.push(storedRoute);
-            }
-          } else if (!storedKeys.has(routeKey(route.method, route.path))) {
+          if (!storedKeys.has(routeKey(route.method, route.path))) {
+            const auth = route.auth ?? false;
             routesToSave.push(
               moduleRouteRepository.create({
                 module: storedModule,
                 method: route.method.toUpperCase(),
                 path: route.path,
-                protected: route.auth !== false,
-                apiKeyAllowed,
-                sessionAllowed,
+                protected: auth !== false,
+                apiKeyAllowed: auth !== false && auth.includes('api-key'),
+                sessionAllowed: auth !== false && auth.includes('session'),
                 documented: route.documented ?? true,
               })
             );
@@ -587,15 +648,12 @@ export default class AccessControlService extends BaseService {
     }, manager);
   }
 
+  public getRoutePolicy(moduleCode: string, method: string, path: string) {
+    return this.routePolicies.get(routeCacheKey(moduleCode, method, path));
+  }
+
   getRouteProtected(moduleCode: string, method: string, path: string) {
-    const route = this.modules
-      .find((module) => module.code === moduleCode)
-      ?.routes.find(
-        (item) =>
-          item.method.toUpperCase() === method.toUpperCase() &&
-          item.path === path
-      );
-    return route?.protected;
+    return this.getRoutePolicy(moduleCode, method, path)?.protected;
   }
 
   middleware(

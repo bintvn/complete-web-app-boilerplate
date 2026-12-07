@@ -25,6 +25,7 @@ import {
   isAppError,
   ValidationError,
   TooManyRequestsError,
+  ServiceUnavailableError,
 } from './errors.js';
 import { QueryFailedError } from 'typeorm';
 import type {
@@ -32,7 +33,12 @@ import type {
   BearerAuthLocals,
 } from './types/auth.types.js';
 import { ZodError } from 'zod';
-import { routeSecurity, type default as Router } from './router.js';
+import {
+  routeSecurity,
+  type Route,
+  type RouteAuth,
+  type default as Router,
+} from './router.js';
 import {
   OpenApiGeneratorV31,
   OpenAPIRegistry,
@@ -92,6 +98,7 @@ export default class HTTPServer {
   private authModule?: AuthModule;
   private accessControlModule?: AccessControlModule;
   private document?: ReturnType<OpenApiGeneratorV31['generateDocument']>;
+  private openApiRoutePolicyVersion?: number;
 
   constructor(private readonly options: HTTPServerOptions) {
     this.authModule = options.authModule;
@@ -321,6 +328,34 @@ export default class HTTPServer {
     }
   }
 
+  private getEffectiveRoutePolicy(
+    router: Router,
+    route: Pick<Route, 'method' | 'path' | 'auth' | 'documented'>
+  ): { auth: RouteAuth; documented: boolean } | undefined {
+    if (!this.accessControlModule)
+      return {
+        auth: route.auth ?? false,
+        documented: route.documented ?? true,
+      };
+
+    const policy = this.accessControlModule.service.getRoutePolicy(
+      router.name,
+      route.method,
+      route.path
+    );
+
+    if (!policy) return;
+
+    const auth: RouteAuth = policy.protected ? [] : false;
+
+    if (auth !== false) {
+      if (policy.sessionAllowed) auth.push('session');
+      if (policy.apiKeyAllowed) auth.push('api-key');
+    }
+
+    return { auth, documented: policy.documented };
+  }
+
   private routerToExpressRouter(router: Router): ExpressRouter {
     const expressRouter = express.Router();
     const routePath = this.normalizePath(router.routePath);
@@ -347,17 +382,27 @@ export default class HTTPServer {
           this.options.apiModule?.service
         );
         const resolveProtection: RequestHandler = (request, response, next) => {
-          const storedProtected =
-            this.accessControlModule?.service.getRouteProtected(
-              router.name,
-              route.method,
-              route.path
+          const policy = this.getEffectiveRoutePolicy(router, route);
+          if (!policy) {
+            next(
+              new ServiceUnavailableError('Route configuration is unavailable')
             );
-          const isProtected = route.auth !== false || storedProtected === true;
-          response.locals.routeProtected = isProtected;
-          if (isProtected) {
+            return;
+          }
+
+          const { auth } = policy;
+
+          response.locals.routeAuth = auth;
+
+          if (auth !== false) {
+            if (auth.length === 0) {
+              next(new ForbiddenError('No authentication methods are enabled'));
+              return;
+            }
+
             const authorization = request.headersDistinct.authorization ?? [];
             const apiKeys = request.headersDistinct['x-api-key'] ?? [];
+
             if (authorization.length > 0 && apiKeys.length > 0) {
               next(
                 new BadRequestError(
@@ -366,8 +411,10 @@ export default class HTTPServer {
                   'AMBIGUOUS_CREDENTIALS'
                 )
               );
+
               return;
             }
+
             if (
               apiKeys.length > 1 ||
               (apiKeys.length === 1 &&
@@ -380,9 +427,11 @@ export default class HTTPServer {
                   'API_KEY_HEADER_INVALID'
                 )
               );
+
               return;
             }
           }
+
           next();
         };
         const authenticate: RequestHandler = async (
@@ -390,59 +439,80 @@ export default class HTTPServer {
           response,
           next
         ) => {
-          if (!response.locals.routeProtected) {
+          const auth = response.locals.routeAuth as RouteAuth;
+
+          if (auth === false) {
             next();
+
             return;
           }
+
           const apiKey = request.headersDistinct['x-api-key']?.[0];
+
           if (apiKey !== undefined) {
             if (
-              route.auth === false ||
-              !route.auth?.includes('api-key') ||
+              !auth.includes('api-key') ||
               !this.options.apiModule ||
               !accessMiddleware
             ) {
               next(new UnauthorizedError('Invalid API key', 'API_KEY_INVALID'));
+
               return;
             }
+
             const apiModule = this.options.apiModule;
             const ipRetry = apiModule.ipLimiter.consume(
               request.ip ?? 'unknown'
             );
+
             if (ipRetry !== null) {
               response.set('Retry-After', String(ipRetry));
+
               next(new TooManyRequestsError());
+
               return;
             }
+
             try {
               const identity = await apiModule.service.authenticate(apiKey);
               const retry = apiModule.keyLimiter.consume(identity.apiKeyId);
+
               if (retry !== null) {
                 response.set('Retry-After', String(retry));
+
                 next(new TooManyRequestsError());
+
                 return;
               }
+
               request.auth = identity;
+
               next();
             } catch (error) {
               next(error);
             }
+
             return;
           }
-          if (route.auth !== false && !route.auth?.includes('session')) {
+
+          if (!auth.includes('session')) {
             next(new UnauthorizedError('Invalid API key', 'API_KEY_INVALID'));
+
             return;
           }
+
           if (!authMiddleware) {
             next(new UnauthorizedError('Authentication is unavailable'));
+
             return;
           }
+
           return authMiddleware(request, response, next);
         };
         const conditional =
           (middleware?: RequestHandler): RequestHandler =>
           (request, response, next) => {
-            if (!response.locals.routeProtected || !middleware) {
+            if (response.locals.routeAuth === false || !middleware) {
               next();
               return;
             }
@@ -542,6 +612,12 @@ export default class HTTPServer {
   public generateDocument(): ReturnType<
     OpenApiGeneratorV31['generateDocument']
   > {
+    if (
+      this.openApiRoutePolicyVersion !==
+      this.accessControlModule?.service.routePolicyVersion
+    )
+      this.rebuildOpenapiRegistry();
+
     if (!this.openApiRegistry)
       throw new InternalServerError('OpenAPI registry is not initialized');
 
@@ -553,6 +629,7 @@ export default class HTTPServer {
 
   private rebuildOpenapiRegistry() {
     const registry = new OpenAPIRegistry();
+
     registry.registerComponent('securitySchemes', 'bearerAuth', {
       type: 'http',
       scheme: 'bearer',
@@ -564,41 +641,46 @@ export default class HTTPServer {
       name: 'X-API-Key',
     });
 
-    const modules = [...this.modules];
-
-    for (const module of modules) {
-      if (module.module.router) {
-        this.registerOpenapiRoutes(registry, [module.module.router]);
-      } else if (module.module.routers) {
-        this.registerOpenapiRoutes(
-          registry,
-          Object.values(module.module.routers)
-        );
-      }
+    for (const { module } of this.modules) {
+      const routers = new Set(Object.values(module.routers ?? {}));
+      if (module.router) routers.add(module.router);
+      this.registerOpenapiRoutes(registry, routers);
     }
+
     this.openApiRegistry = registry;
+    this.openApiRoutePolicyVersion =
+      this.accessControlModule?.service.routePolicyVersion;
     this.document = undefined;
   }
 
-  private registerOpenapiRoutes(registry: OpenAPIRegistry, routers: Router[]) {
+  private registerOpenapiRoutes(
+    registry: OpenAPIRegistry,
+    routers: Iterable<Router>
+  ) {
     for (const router of routers) {
       for (const route of router.routes) {
-        const storedRoute = this.accessControlModule?.service.modules
-          .find((m) => m.code === router.name)
-          ?.routes.find(
-            (r) =>
-              r.method.toUpperCase() === route.method.toUpperCase() &&
-              r.path === route.path
-          );
-        if (!(storedRoute?.documented ?? route.documented ?? true)) continue;
-        const auth =
-          route.auth === false && storedRoute?.protected
-            ? ['session' as const]
-            : (route.auth ?? false);
+        const policy = this.getEffectiveRoutePolicy(router, route);
 
+        if (!policy?.documented) continue;
+
+        const { auth } = policy;
+        const accessDenied = auth !== false && auth.length === 0;
+        const responses =
+          auth !== false && auth.includes('api-key')
+            ? { ...route.responses, 429: router.rateLimitError }
+            : route.responses;
         registry.registerPath({
           ...route.routeConfig,
-          security: routeSecurity(auth),
+          security: accessDenied ? undefined : routeSecurity(auth),
+          responses: accessDenied
+            ? {
+                403: {
+                  ...router.errors.forbidden,
+                  description:
+                    'Access is denied because no authentication methods are enabled.',
+                },
+              }
+            : responses,
           path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
         });
       }

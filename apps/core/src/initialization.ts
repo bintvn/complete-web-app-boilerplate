@@ -27,6 +27,7 @@ class App {
   private readonly dataSource: DataSource;
   private readonly modules: Record<string, BaseModule>;
   private readonly apiModule?: APIModule;
+  private readonly accessControlModule?: AccessControlModule;
 
   constructor(private readonly options: AppOptions) {
     this.dataSource = this.options.dataSource;
@@ -56,9 +57,9 @@ class App {
       this.modules.accessControlModule &&
       this.modules.accessControlModule.name === 'access-control'
     ) {
-      (this.modules.accessControlModule as AccessControlModule).setModules(
-        this.modules
-      );
+      this.accessControlModule = this.modules
+        .accessControlModule as AccessControlModule;
+      this.accessControlModule.setModules(this.modules);
     }
   }
 
@@ -86,6 +87,7 @@ class App {
         }
       }
 
+      this.accessControlModule?.service.registerCacheSubscriber();
       const afterCommit: (() => void)[] = [];
 
       await this.dataSource.transaction(async (manager) => {
@@ -97,7 +99,6 @@ class App {
       for (const complete of afterCommit) complete();
 
       let securityModule: SecurityModule | undefined = undefined;
-      let accessControlModule: AccessControlModule | undefined = undefined;
       let authModule: AuthModule | undefined = undefined;
 
       if (
@@ -109,15 +110,7 @@ class App {
         await securityModule.service.refreshCaches();
       }
 
-      if (
-        this.modules.accessControlModule &&
-        this.modules.accessControlModule.name === 'access-control'
-      ) {
-        accessControlModule = this.modules
-          .accessControlModule as AccessControlModule;
-
-        await accessControlModule.service.waitForCacheRefresh();
-      }
+      await this.accessControlModule?.service.waitForCacheRefresh();
 
       if (this.modules.authModule && this.modules.authModule.name === 'auth') {
         authModule = this.modules.authModule as AuthModule;
@@ -129,7 +122,7 @@ class App {
         cookiesOptions: this.options.appConfig.auth.cookie,
         host: this.options.appConfig.server.host,
         trustedProxies: this.options.appConfig.server.trustedProxies,
-        accessControlModule,
+        accessControlModule: this.accessControlModule,
         securityModule,
         authModule,
         apiModule: this.apiModule,
