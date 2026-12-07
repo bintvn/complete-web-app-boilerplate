@@ -143,6 +143,8 @@ class App {
         },
       });
 
+      httpServer.module.add(this.modules);
+
       await httpServer.start();
 
       if (!httpServer.server)

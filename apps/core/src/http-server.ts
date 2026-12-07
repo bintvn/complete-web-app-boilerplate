@@ -79,7 +79,7 @@ export interface HTTPServerOptions {
 }
 
 export default class HTTPServer {
-  private modules = new Set<BaseModule>();
+  private modules = new Set<{ name: string; module: BaseModule }>();
   private express?: Express;
   private openApiRegistry?: OpenAPIRegistry;
   private routers: ExpressRouter = express.Router();
@@ -465,14 +465,16 @@ export default class HTTPServer {
   }
 
   public module = {
-    add: (module: BaseModule | BaseModule[]): void => {
-      const modules = Array.isArray(module) ? module : [module];
+    add: (modules: Record<string, BaseModule>): void => {
+      for (const module of Object.entries(modules)) {
+        this.modules.add({ name: module[0], module: module[1] });
 
-      for (const module of modules) {
-        this.modules.add(module);
+        if (module[1].router) {
+          this.router.add(module[1].router);
+        }
 
-        if (module.routers) {
-          for (const router of Object.values(module.routers)) {
+        if (module[1].routers) {
+          for (const router of Object.values(module[1].routers)) {
             this.router.add(router);
           }
         }
@@ -480,13 +482,12 @@ export default class HTTPServer {
 
       this.rebuildOpenapiRegistry();
     },
-    delete: (module: BaseModule | BaseModule[]): void => {
-      const modules = Array.isArray(module) ? module : [module];
-      const moduleNotFound: BaseModule[] = [];
+    delete: (modules: Record<string, BaseModule>): void => {
+      const moduleNotFound: { name: string; module: BaseModule }[] = [];
 
-      for (const module of modules) {
-        if (!this.modules.has(module)) {
-          moduleNotFound.push(module);
+      for (const module of Object.entries(modules)) {
+        if (!this.modules.has({ name: module[0], module: module[1] })) {
+          moduleNotFound.push({ name: module[0], module: module[1] });
         }
       }
 
@@ -496,11 +497,15 @@ export default class HTTPServer {
         );
       }
 
-      for (const module of modules) {
-        this.modules.delete(module);
+      for (const module of Object.entries(modules)) {
+        this.modules.delete({ name: module[0], module: module[1] });
 
-        if (module.routers) {
-          for (const router of Object.values(module.routers)) {
+        if (module[1].router) {
+          this.router.delete(module[1].router);
+        }
+
+        if (module[1].routers) {
+          for (const router of Object.values(module[1].routers)) {
             this.router.delete(router);
           }
         }
@@ -562,33 +567,42 @@ export default class HTTPServer {
     const modules = [...this.modules];
 
     for (const module of modules) {
-      if (!module.routers) continue;
-
-      for (const router of Object.values(module.routers)) {
-        for (const route of router.routes) {
-          const storedRoute = this.accessControlModule?.service.modules
-            .find((m) => m.code === module.name)
-            ?.routes.find(
-              (r) =>
-                r.method.toUpperCase() === route.method.toUpperCase() &&
-                r.path === route.path
-            );
-          if (!(storedRoute?.documented ?? route.documented ?? true)) continue;
-          const auth =
-            route.auth === false && storedRoute?.protected
-              ? ['session' as const]
-              : (route.auth ?? false);
-
-          registry.registerPath({
-            ...route.routeConfig,
-            security: routeSecurity(auth),
-            path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
-          });
-        }
+      if (module.module.router) {
+        this.registerOpenapiRoutes(registry, [module.module.router]);
+      } else if (module.module.routers) {
+        this.registerOpenapiRoutes(
+          registry,
+          Object.values(module.module.routers)
+        );
       }
     }
     this.openApiRegistry = registry;
     this.document = undefined;
+  }
+
+  private registerOpenapiRoutes(registry: OpenAPIRegistry, routers: Router[]) {
+    for (const router of routers) {
+      for (const route of router.routes) {
+        const storedRoute = this.accessControlModule?.service.modules
+          .find((m) => m.code === router.name)
+          ?.routes.find(
+            (r) =>
+              r.method.toUpperCase() === route.method.toUpperCase() &&
+              r.path === route.path
+          );
+        if (!(storedRoute?.documented ?? route.documented ?? true)) continue;
+        const auth =
+          route.auth === false && storedRoute?.protected
+            ? ['session' as const]
+            : (route.auth ?? false);
+
+        registry.registerPath({
+          ...route.routeConfig,
+          security: routeSecurity(auth),
+          path: route.routeConfig.path.replace(/:([a-zA-Z0-9_-]+)/g, '{$1}'),
+        });
+      }
+    }
   }
 
   private middleware(request: Request, response: Response, next: NextFunction) {
