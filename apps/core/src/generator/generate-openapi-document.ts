@@ -1,6 +1,6 @@
 import '../utils/load-env.util.js';
 import 'reflect-metadata';
-import { database } from '../db.js';
+import { database, registerModuleEntities } from '../db.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import createCoreContainer from '../bootstrap.js';
@@ -13,12 +13,12 @@ export async function generateOpenapiDocument(appConfig: AppConfig) {
   const coreContainer = createCoreContainer(appConfig, dbMain);
   // const container = { ...coreContainer, ...appContainer };
 
-  // registerModuleEntities(dbMain, coreContainer, appContainer);
+  registerModuleEntities({ dataSource: dbMain, modules: coreContainer });
 
   try {
     await dbMain.initialize();
     // await seeds(container, dbMain.manager);
-    await coreContainer.accessControlModule.service.getModules();
+    await coreContainer.accessControlModule.service.refreshModuleCache();
 
     const httpServer = new HTTPServer({
       cookiesOptions: appConfig.auth.cookie,

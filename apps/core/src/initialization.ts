@@ -86,11 +86,15 @@ class App {
         }
       }
 
+      const afterCommit: (() => void)[] = [];
+
       await this.dataSource.transaction(async (manager) => {
         for (const module of Object.values(this.modules)) {
-          await module.init(manager);
+          await module.init(manager, afterCommit);
         }
       });
+
+      for (const complete of afterCommit) complete();
 
       let securityModule: SecurityModule | undefined = undefined;
       let accessControlModule: AccessControlModule | undefined = undefined;
@@ -111,6 +115,8 @@ class App {
       ) {
         accessControlModule = this.modules
           .accessControlModule as AccessControlModule;
+
+        await accessControlModule.service.waitForCacheRefresh();
       }
 
       if (this.modules.authModule && this.modules.authModule.name === 'auth') {

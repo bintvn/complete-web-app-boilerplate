@@ -190,8 +190,6 @@ class AccessControlModule extends BaseModule {
     if (Object.values(this._modules).length > 0) {
       await this.service.seedModules(this._modules, manager);
       await this.service.seed(manager);
-
-      this._modules = {};
     }
   }
 }

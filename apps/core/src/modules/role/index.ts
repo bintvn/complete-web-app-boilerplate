@@ -169,8 +169,6 @@ export class RoleModule extends BaseModule {
 
   async initialize(manager?: EntityManager) {
     await this.service.seed(manager);
-
-    this._initialized = true;
   }
 }
 

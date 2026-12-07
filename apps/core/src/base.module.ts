@@ -36,13 +36,19 @@ export abstract class BaseModule implements IModule {
 
   protected initialize?(manager?: EntityManager): Promise<void> | void;
 
-  public async init(manager?: EntityManager) {
-    if (!this._initialized && this.initialize) {
-      console.log(`Initializing ${this.name} module...`);
-      await this.initialize(manager);
+  public async init(manager?: EntityManager, afterCommit?: (() => void)[]) {
+    if (this._initialized || !this.initialize) return;
+
+    console.log(`Initializing ${this.name} module...`);
+    await this.initialize(manager);
+
+    const complete = () => {
       this._initialized = true;
       console.log(`Initializing ${this.name} module... Done`);
-    }
+    };
+
+    if (afterCommit) afterCommit.push(complete);
+    else complete();
   }
 }
 

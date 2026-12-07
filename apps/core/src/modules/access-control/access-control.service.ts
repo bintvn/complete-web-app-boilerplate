@@ -141,9 +141,11 @@ export default class AccessControlService extends BaseService {
         canDelete: data.canDelete,
       });
 
+      const saved = await accessControlRepository.save(accessControl);
+
       await this.refreshAfterWrite(manager, false, true);
 
-      return await accessControlRepository.save(accessControl);
+      return saved;
     }, manager);
 
     return result;
@@ -183,29 +185,30 @@ export default class AccessControlService extends BaseService {
     }, manager);
   }
 
-  async getModules(manager?: EntityManager) {
-    return await this.withTransaction(async (manager) => {
-      const moduleRepository = this.resolveRepository(
-        this.moduleRepository,
-        manager
-      );
+  async getModules(manager?: EntityManager): Promise<ModuleCache[]> {
+    const moduleRepository = this.resolveRepository(
+      this.moduleRepository,
+      manager
+    );
 
-      const modules = await moduleRepository.find({
-        relations: { routes: true },
-      });
+    return (await moduleRepository.find({
+      relations: { routes: true },
+    })) as ModuleCache[];
+  }
 
-      const result = modules as (ModuleEntity & {
-        routes: ModuleRouteEntity[];
-      })[];
+  public async refreshModuleCache() {
+    const runner = this.dataSource.createQueryRunner();
 
-      if (manager.queryRunner?.isTransactionActive) {
-        this.scheduleRefresh(manager.queryRunner, true, false);
-      } else {
-        this.modules = result;
-      }
+    try {
+      await runner.connect();
+      await this.refreshCaches(runner.manager, true, false);
+    } finally {
+      await runner.release();
+    }
+  }
 
-      return result;
-    }, manager);
+  public waitForCacheRefresh() {
+    return this.cacheRefresh;
   }
 
   public getOneById(id: string, manager?: EntityManager) {
@@ -228,35 +231,33 @@ export default class AccessControlService extends BaseService {
   public getAll(
     options?: FindManyOptions<AccessControlEntity>,
     manager?: EntityManager
-  ): Promise<
-    (AccessControlEntity & {
-      role: RoleEntity;
-      module: ModuleEntity;
-    })[]
-  > {
-    return this.withTransaction(async (manager) => {
-      const accessControlRepository = this.resolveRepository(
-        this.repository,
-        manager
-      );
+  ): Promise<AccessControlCache[]> {
+    return this.withTransaction(
+      (manager) => this.readAccessControls(manager, options),
+      manager
+    );
+  }
 
-      const accessControls = await accessControlRepository.find({
-        ...options,
-        relations: {
-          role: true,
-          module: true,
-          ...(typeof options?.relations === 'object' &&
-          !Array.isArray(options.relations)
-            ? options.relations
-            : {}),
-        },
-      });
+  private async readAccessControls(
+    manager: EntityManager,
+    options?: FindManyOptions<AccessControlEntity>
+  ): Promise<AccessControlCache[]> {
+    const accessControlRepository = this.resolveRepository(
+      this.repository,
+      manager
+    );
 
-      return accessControls as (AccessControlEntity & {
-        role: RoleEntity;
-        module: ModuleEntity;
-      })[];
-    }, manager);
+    return (await accessControlRepository.find({
+      ...options,
+      relations: {
+        role: true,
+        module: true,
+        ...(typeof options?.relations === 'object' &&
+        !Array.isArray(options.relations)
+          ? options.relations
+          : {}),
+      },
+    })) as AccessControlCache[];
   }
 
   private scheduleRefresh(
@@ -285,11 +286,15 @@ export default class AccessControlService extends BaseService {
 
           this.pendingRefresh.delete(queryRunner);
 
-          await this.refreshCaches(
-            queryRunner.manager,
-            refresh.modules,
-            refresh.accessControls
-          );
+          try {
+            await this.refreshCaches(
+              queryRunner.manager,
+              refresh.modules,
+              refresh.accessControls
+            );
+          } catch (error) {
+            console.error('Access-control cache refresh failed:', error);
+          }
         },
         afterTransactionRollback: ({ queryRunner }) => {
           if (!queryRunner.isTransactionActive)
@@ -306,19 +311,26 @@ export default class AccessControlService extends BaseService {
     modules: boolean,
     accessControls: boolean
   ) {
-    const refresh = this.cacheRefresh.then(async () => {
-      try {
-        if (modules) await this.getModules(manager);
-        if (accessControls)
-          this.accessControls = await this.getAll(undefined, manager);
-      } catch (error) {
-        if (modules) this.modules = [];
-        if (accessControls) this.accessControls = [];
-        throw error;
-      }
-    });
+    const refresh = this.cacheRefresh
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const nextModules = modules
+            ? await this.getModules(manager)
+            : undefined;
+          const nextAccessControls = accessControls
+            ? await this.readAccessControls(manager)
+            : undefined;
 
-    this.cacheRefresh = refresh.catch(() => {});
+          if (nextModules) this.modules = nextModules;
+          if (nextAccessControls) this.accessControls = nextAccessControls;
+        } catch (error) {
+          if (accessControls) this.accessControls = [];
+          throw error;
+        }
+      });
+
+    this.cacheRefresh = refresh;
 
     await refresh;
   }
@@ -570,6 +582,8 @@ export default class AccessControlService extends BaseService {
 
         console.log(`Module Routes seeded: ${routesToSave.length.toString()}`);
       }
+
+      await this.refreshAfterWrite(manager, true, true);
     }, manager);
   }
 
