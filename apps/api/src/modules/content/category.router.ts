@@ -1,7 +1,8 @@
 import { Router } from '@complete-web-app-boilerplate/core';
 import type PostModule from './index.js';
-import z from 'zod';
 import type CategoryController from './category.controller.js';
+import z from 'zod';
+import { paramIdSchema } from '@complete-web-app-boilerplate/shared/core/validation';
 
 export type CreateCategoryRouterOptions = {
   name: string;
@@ -19,8 +20,6 @@ export default function createCategoryRouter({
     name,
     routePath,
   });
-
-  const id = z.object({ id: z.string() });
 
   router.register({
     path: '/',
@@ -53,7 +52,7 @@ export default function createCategoryRouter({
     }),
     summary: `Get details of a category.`,
     operationId: `detail:${name}`,
-    request: { params: id },
+    request: { params: paramIdSchema },
     protected: true,
     auth: ['session', 'api-key'],
     responses: {
@@ -110,7 +109,7 @@ export default function createCategoryRouter({
     summary: `Update category.`,
     operationId: `update:${name}`,
     request: {
-      params: id,
+      params: paramIdSchema,
       body: {
         required: true,
         content: {
@@ -139,7 +138,7 @@ export default function createCategoryRouter({
     summary: `Delete category.`,
     operationId: `delete:${name}`,
     request: {
-      params: id,
+      params: paramIdSchema,
     },
     handler: controller.delete,
     responses: {

@@ -1,4 +1,10 @@
-import { Column, Entity, Index, OneToMany, type Relation } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  OneToMany,
+  type Relation,
+} from '@complete-web-app-boilerplate/core/typeorm';
 import { CategoryPostEntity } from './index.js';
 import { BaseEntity } from '@complete-web-app-boilerplate/core';
 

@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import type { Request, Response } from '@complete-web-app-boilerplate/core';
 import {
   type CreatePostInput,
   type PostBaseSchema,

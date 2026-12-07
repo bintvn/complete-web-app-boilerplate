@@ -1,4 +1,4 @@
-import type { DataSource } from 'typeorm';
+import type { DataSource } from '@complete-web-app-boilerplate/core/typeorm';
 import { PostEntity } from './entities/post.entity.js';
 import PostService from './post.service.js';
 import PostController from './post.controller.js';
@@ -29,16 +29,16 @@ export interface PostModuleOptions {
 
 export default class ContentModule extends BaseModule {
   public readonly name = 'content';
-  declare public readonly service: PostService;
   declare public readonly services: {
+    readonly post: PostService;
     readonly category: CategoryService;
   };
-  declare protected readonly controller: PostController;
   declare protected readonly controllers: {
+    readonly post: PostController;
     readonly category: CategoryController;
   };
-  declare public readonly router: Router;
   declare public readonly routers: {
+    readonly post: Router;
     readonly category: Router;
   };
   public readonly entities = {
@@ -60,13 +60,11 @@ export default class ContentModule extends BaseModule {
   constructor(options: PostModuleOptions) {
     super();
 
-    this.service = new PostService(
-      options.dataSource,
-      options.dataSource.getRepository(this.entities.PostEntity)
-    );
-    this.controller = new PostController(this.service);
-
     this.services = {
+      post: new PostService(
+        options.dataSource,
+        options.dataSource.getRepository(this.entities.PostEntity)
+      ),
       category: new CategoryService(
         this.dataSource,
         options.dataSource.getRepository(this.entities.CategoryEntity),
@@ -74,17 +72,17 @@ export default class ContentModule extends BaseModule {
       ),
     };
     this.controllers = {
+      post: new PostController(this.services.post),
       category: new CategoryController(this.services.category),
     };
 
-    this.router = createPostRouter({
-      name: 'post',
-      routePath: '/posts',
-      controller: this.controller,
-      schemas: this.schemas,
-    });
-
     this.routers = {
+      post: createPostRouter({
+        name: 'post',
+        routePath: '/posts',
+        controller: this.controllers.post,
+        schemas: this.schemas,
+      }),
       category: createCategoryRouter({
         name: 'category',
         routePath: '/categories',

@@ -2,6 +2,7 @@ import z from 'zod';
 import { Router } from '@complete-web-app-boilerplate/core';
 import type PostModule from './index.js';
 import type PostController from './post.controller.js';
+import { paramIdSchema } from '@complete-web-app-boilerplate/shared/core/validation';
 
 export type CreatePostRouterOptions = {
   name: string;
@@ -20,8 +21,6 @@ export default function createPostRouter({
     name,
     routePath,
   });
-
-  const id = z.object({ id: z.string() });
 
   router.register({
     path: '/',
@@ -54,7 +53,7 @@ export default function createPostRouter({
     }),
     summary: `Get details of a Post.`,
     operationId: `detail:post`,
-    request: { params: id },
+    request: { params: paramIdSchema },
     protected: true,
     auth: ['session', 'api-key'],
     responses: {
@@ -111,7 +110,7 @@ export default function createPostRouter({
     summary: `Update Post.`,
     operationId: `update:post`,
     request: {
-      params: id,
+      params: paramIdSchema,
       body: {
         required: true,
         content: {
@@ -139,7 +138,7 @@ export default function createPostRouter({
     summary: `Delete Post.`,
     operationId: `delete:post`,
     request: {
-      params: id,
+      params: paramIdSchema,
     },
     handler: controller.delete,
     responses: {

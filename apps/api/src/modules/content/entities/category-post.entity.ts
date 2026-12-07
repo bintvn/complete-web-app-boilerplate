@@ -1,4 +1,9 @@
-import { Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
+import {
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  type Relation,
+} from '@complete-web-app-boilerplate/core/typeorm';
 import { BaseEntity } from '@complete-web-app-boilerplate/core';
 import { PostEntity, CategoryEntity } from './index.js';
 

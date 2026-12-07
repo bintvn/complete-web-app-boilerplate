@@ -1,4 +1,8 @@
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type {
+  DataSource,
+  EntityManager,
+  Repository,
+} from '@complete-web-app-boilerplate/core/typeorm';
 import { BaseService } from '@complete-web-app-boilerplate/core';
 import type { CategoryEntity, CategoryPostEntity } from './entities/index.js';
 import type {
